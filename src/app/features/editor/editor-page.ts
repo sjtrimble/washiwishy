@@ -2,6 +2,7 @@ import { Component, ElementRef, OnInit, inject, input, signal, viewChild } from 
 import { RouterLink } from '@angular/router';
 
 import { Board } from '../../core/models/board';
+import { newId } from '../../core/services/new-id';
 import { Toaster } from '../../core/services/toaster';
 import { AddPictures } from './add-pictures';
 import { BackgroundPicker } from './background-picker';
@@ -23,6 +24,9 @@ import { isTextEntry, shortcutFor } from './shortcuts';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { TapeTray } from './tape-tray';
 import { ZoomControls } from './zoom-controls';
+
+/** Marks the clipboard as holding board items. The items themselves stay in the store. */
+const COPIED_ITEMS = 'application/x-washiwishy-items';
 
 /** The editor for one board. Also takes dropped and pasted pictures, and keyboard shortcuts. */
 @Component({
@@ -49,6 +53,8 @@ import { ZoomControls } from './zoom-controls';
     '(window:dragleave)': 'dragLeave($event)',
     '(window:dragover)': 'dragOver($event)',
     '(window:drop)': 'drop($event)',
+    '(window:copy)': 'copy($event)',
+    '(window:cut)': 'copy($event)',
     '(window:paste)': 'paste($event)',
     '(window:beforeunload)': 'warnUnsaved($event)',
     '(window:keydown)': 'pressKey($event)',
@@ -68,6 +74,8 @@ export class EditorPage implements OnInit {
 
   protected readonly filesOver = signal(false);
   protected readonly helpOpen = signal(false);
+  /** Tells our latest copy apart from an older one, or one from another tab. */
+  private copyId: string | null = null;
   private lastEntered: EventTarget | null = null;
   /** Holding an arrow or layer key is one undo step, however far it goes. */
   private held: Gesture = Symbol();
@@ -127,11 +135,37 @@ export class EditorPage implements OnInit {
     void this.importer.addFiles([...data.files], 'upload', point ?? undefined);
   }
 
+  /** Copy and cut. With nothing selected on the board, the browser copies text as usual. */
+  protected copy(event: ClipboardEvent): void {
+    if (
+      !event.clipboardData ||
+      !this.boardHasKeys(event) ||
+      this.canvas.isItemInHand() ||
+      this.store.selection().length === 0
+    ) {
+      return;
+    }
+    event.preventDefault();
+    // Replaces whatever was on the clipboard, so a paste always gives what was copied last.
+    this.copyId = newId();
+    event.clipboardData.setData(COPIED_ITEMS, this.copyId);
+    this.store.copySelected();
+    if (event.type === 'cut') {
+      this.store.removeSelected();
+    }
+  }
+
   protected paste(event: ClipboardEvent): void {
     const files = [...(event.clipboardData?.files ?? [])];
     if (files.length > 0 && !isTextEntry(event.target)) {
       event.preventDefault();
       void this.importer.addFiles(files, 'paste');
+      return;
+    }
+    const ours = this.copyId !== null && event.clipboardData?.getData(COPIED_ITEMS) === this.copyId;
+    if (ours && this.boardHasKeys(event) && !this.canvas.isItemInHand()) {
+      event.preventDefault();
+      this.store.pasteCopied();
     }
   }
 
@@ -141,47 +175,41 @@ export class EditorPage implements OnInit {
     if (shortcut?.action === 'layer' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
     }
-    const boardHasKeys =
-      !isTextEntry(event.target) && !this.helpOpen() && this.canvas.menuAt() === null;
-    if (!shortcut || !boardHasKeys) {
+    if (!shortcut || !this.boardHasKeys(event)) {
       return;
     }
-    if (shortcut.action === 'help') {
+    // The board must not change under an item that is still being dragged, resized or rotated.
+    if (this.canvas.isItemInHand()) {
       event.preventDefault();
-      this.helpOpen.set(true);
       return;
     }
-    // Always, because the browser would bookmark the page.
-    if (shortcut.action === 'duplicate') {
-      event.preventDefault();
-    }
-    if (shortcut.action === 'undo' || shortcut.action === 'redo') {
-      event.preventDefault();
-      // The board must not change under an item that is still being dragged, resized or rotated.
-      if (!this.canvas.isItemInHand()) {
-        this.store[shortcut.action]();
-      }
-      return;
-    }
-    if (shortcut.action === 'lasso' || shortcut.action === 'crop') {
-      event.preventDefault();
-      if (!event.repeat && !this.canvas.isItemInHand()) {
-        this.toggleCutter(shortcut.action);
-      }
-      return;
-    }
-    if (shortcut.action === 'deselect' && this.store.cutter() !== null) {
-      event.preventDefault();
-      // The first press drops the line being drawn, the next one the tool.
-      if (!this.canvas.cancelDrawing()) {
-        this.store.pickCutter(null);
-      }
-      return;
-    }
-    if (shortcut.action === 'deselect' && this.store.tape() !== null) {
-      event.preventDefault();
-      this.store.pickTape(null);
-      return;
+    switch (shortcut.action) {
+      case 'help':
+        event.preventDefault();
+        return this.helpOpen.set(true);
+      case 'undo':
+      case 'redo':
+      case 'zoomIn':
+      case 'zoomOut':
+      case 'zoomToFullSize':
+      case 'fit':
+      case 'selectAll':
+        event.preventDefault();
+        return this.store[shortcut.action]();
+      case 'selectTool':
+        event.preventDefault();
+        return this.store.putToolsAway();
+      case 'lasso':
+      case 'crop':
+        event.preventDefault();
+        return event.repeat ? undefined : this.toggleCutter(shortcut.action);
+      case 'duplicate':
+        // Always, because the browser would bookmark the page.
+        event.preventDefault();
+        // Holding the keys down should not fill the board with copies.
+        return event.repeat ? undefined : this.store.duplicateSelected();
+      case 'deselect':
+        return this.deselect(event);
     }
     if (this.store.selection().length === 0) {
       return;
@@ -193,16 +221,32 @@ export class EditorPage implements OnInit {
     switch (shortcut.action) {
       case 'remove':
         return this.store.removeSelected();
-      case 'deselect':
-        return this.store.select([]);
       case 'nudge':
         return this.store.moveSelected(shortcut.dx, shortcut.dy, this.held);
       case 'layer':
         return this.store.layerSelected(shortcut.move, this.held);
-      case 'duplicate':
-        // Holding the keys down should not fill the board with copies.
-        return event.repeat ? undefined : this.store.duplicateSelected();
     }
+  }
+
+  /** Each press goes one step back: the line being drawn, then the tool, then the selection. */
+  private deselect(event: KeyboardEvent): void {
+    if (this.store.cutter() !== null) {
+      event.preventDefault();
+      if (!this.canvas.cancelDrawing()) {
+        this.store.pickCutter(null);
+      }
+    } else if (this.store.tape() !== null) {
+      event.preventDefault();
+      this.store.pickTape(null);
+    } else if (this.store.selection().length > 0) {
+      event.preventDefault();
+      this.store.select([]);
+    }
+  }
+
+  /** False while someone is typing, or a dialog or menu is open. */
+  private boardHasKeys(event: Event): boolean {
+    return !isTextEntry(event.target) && !this.helpOpen() && this.canvas.menuAt() === null;
   }
 
   private toggleCutter(cutter: Cutter): void {

@@ -150,15 +150,25 @@ function isAt(item: BoardItem, { x, y, width, height, rotation }: Placement): bo
   );
 }
 
+/** Keeps a drag on a straight line, across or up and down, whichever it is closer to. */
+export function straightened(from: Point, to: Point): Point {
+  return Math.abs(to.x - from.x) >= Math.abs(to.y - from.y)
+    ? { x: to.x, y: from.y }
+    : { x: from.x, y: to.y };
+}
+
+/** Copies in the same place and order as the originals. */
+export function copiesOf(items: readonly BoardItem[], ids: readonly string[]): BoardItem[] {
+  return items.filter((item) => ids.includes(item.id)).map((item) => ({ ...item, id: newId() }));
+}
+
 /** Slightly offset copies, in the same order as the originals. */
 export function duplicatesOf(
   items: readonly BoardItem[],
   ids: readonly string[],
   board: Size,
 ): BoardItem[] {
-  const copies = items
-    .filter((item) => ids.includes(item.id))
-    .map((item) => ({ ...item, id: newId() }));
+  const copies = copiesOf(items, ids);
   const centers = copies.map(centerOf);
   // At the right or bottom edge there is no room, so go the other way.
   const offset = (positions: number[], limit: number) =>

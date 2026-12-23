@@ -256,6 +256,181 @@ describe('EditorPage', () => {
       expect(press('ArrowDown').defaultPrevented).toBe(false);
     });
 
+    describe('clipboard, view and drag shortcuts', () => {
+      async function setupPicture() {
+        const page = await setup();
+        page.view.dispatchEvent(transferEvent('drop', { files: [picture()], x: 500, y: 400 }));
+        await page.settle(1);
+        const { fixture, stage } = page;
+        const press = (key: string, init: KeyboardEventInit = {}) => {
+          const event = new KeyboardEvent('keydown', {
+            key,
+            bubbles: true,
+            cancelable: true,
+            ...init,
+          });
+          document.body.dispatchEvent(event);
+          return event;
+        };
+        let data = new Map<string, string>();
+        const clipboard = (type: string, target: Element = document.body) => {
+          const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+            clipboardData: {
+              files: [],
+              getData: (format: string) => data.get(format) ?? '',
+              setData: (format: string, value: string) => (data = new Map([[format, value]])),
+            },
+          });
+          target.dispatchEvent(event);
+          return event;
+        };
+        const mouse = (type: string, x: number, y: number, init: MouseEventInit = {}) =>
+          window.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, ...init }));
+        /** Drags the first picture by (60, 20) screen pixels. Released by the caller. */
+        const drag = async (init: MouseEventInit) => {
+          const node = stage.findOne<Konva.Image>('Image')!;
+          stage.setPointersPositions(new MouseEvent('mousedown', { clientX: 500, clientY: 400 }));
+          node.startDrag();
+          mouse('mousemove', 560, 420, init);
+          await fixture.whenStable();
+        };
+        const drop = async () => {
+          mouse('mouseup', 560, 420);
+          await fixture.whenStable();
+        };
+        return { ...page, press, clipboard, drag, drop, setData: (d: typeof data) => (data = d) };
+      }
+
+      it('copies and pastes a step further each time, and undoes each paste', async () => {
+        const { store, clipboard } = await setupPicture();
+        const [original] = store.board().items;
+        expect(clipboard('copy').defaultPrevented).toBe(true);
+        clipboard('paste');
+        clipboard('paste');
+        const xs = store.board().items.map(({ x }) => x - original.x);
+        expect(xs[1]).toBeCloseTo(24);
+        expect(xs[2]).toBeCloseTo(48);
+        expect(store.selection()).toEqual([store.board().items[2].id]);
+        store.undo();
+        store.undo();
+        expect(store.board().items).toEqual([original]);
+      });
+
+      it('cuts, and pastes back in the same place', async () => {
+        const { store, clipboard } = await setupPicture();
+        const [original] = store.board().items;
+        clipboard('cut');
+        expect(store.board().items).toHaveLength(0);
+        clipboard('paste');
+        expect(store.board().items).toEqual([{ ...original, id: expect.any(String) }]);
+      });
+
+      it('leaves the clipboard alone in a field, without a selection, or after another copy', async () => {
+        const { element, store, clipboard, setData } = await setupPicture();
+        const field = document.createElement('input');
+        element.append(field);
+        expect(clipboard('cut', field).defaultPrevented).toBe(false);
+        clipboard('copy');
+        expect(clipboard('paste', field).defaultPrevented).toBe(false);
+        setData(new Map([['text/plain', 'copied elsewhere']]));
+        expect(clipboard('paste').defaultPrevented).toBe(false);
+        store.select([]);
+        expect(clipboard('copy').defaultPrevented).toBe(false);
+        expect(store.board().items).toHaveLength(1);
+      });
+
+      it('zooms, fits, selects all and puts tools away with keys', async () => {
+        const { element, store, press } = await setupPicture();
+        const fitted = store.zoomPercent();
+        expect(press('=', { metaKey: true }).defaultPrevented).toBe(true);
+        expect(store.zoomPercent()).toBeGreaterThan(fitted);
+        press('0', { metaKey: true });
+        expect(store.zoomPercent()).toBe(100);
+        press('!', { code: 'Digit1', shiftKey: true });
+        expect(store.zoomPercent()).toBe(fitted);
+        press('-', { ctrlKey: true });
+        expect(store.zoomPercent()).toBeLessThan(fitted);
+
+        store.pickTape('black');
+        press('v');
+        expect(store.tape()).toBeNull();
+        expect(press('a', { metaKey: true }).defaultPrevented).toBe(true);
+        expect(store.selection()).toEqual([store.board().items[0].id]);
+        press('l');
+        press('v');
+        expect(store.cutter()).toBeNull();
+        expect(store.selection()).toHaveLength(1);
+
+        const field = document.createElement('input');
+        element.append(field);
+        const typed = new KeyboardEvent('keydown', {
+          key: 'a',
+          metaKey: true,
+          bubbles: true,
+          cancelable: true,
+        });
+        field.dispatchEvent(typed);
+        expect(typed.defaultPrevented).toBe(false);
+      });
+
+      it('zooms to the pointer with Ctrl+scroll, and leaves plain scrolling alone', async () => {
+        const { view, store } = await setupPicture();
+        const scroll = (init: WheelEventInit) => {
+          const event = new WheelEvent('wheel', {
+            deltaY: -10,
+            clientX: 300,
+            clientY: 250,
+            bubbles: true,
+            cancelable: true,
+            ...init,
+          });
+          view.dispatchEvent(event);
+          return event;
+        };
+        const before = store.view();
+        expect(scroll({}).defaultPrevented).toBe(false);
+        expect(store.view()).toEqual(before);
+        expect(scroll({ ctrlKey: true }).defaultPrevented).toBe(true);
+        const after = store.view();
+        expect(after.scale).toBeGreaterThan(before.scale);
+        expect((300 - after.x) / after.scale).toBeCloseTo((300 - before.x) / before.scale);
+        expect((250 - after.y) / after.scale).toBeCloseTo((250 - before.y) / before.scale);
+      });
+
+      it('drags in a straight line with Shift', async () => {
+        const { store, drag, drop } = await setupPicture();
+        const [before] = store.board().items;
+        const { scale } = store.view();
+        await drag({ shiftKey: true });
+        await drop();
+        const [after] = store.board().items;
+        expect(after.x - before.x).toBeCloseTo(60 / scale);
+        expect(after.y).toBeCloseTo(before.y);
+      });
+
+      it('drags out a copy with Alt, leaving the original, as one step', async () => {
+        const { stage, store, press, drag, drop } = await setupPicture();
+        const before = store.board();
+        const [original] = before.items;
+        const { scale } = store.view();
+        await drag({ altKey: true });
+        expect(stage.find('Image')).toHaveLength(2);
+        press('Delete');
+        expect(store.board()).toBe(before);
+        await drop();
+        const [first, copy, ...others] = store.board().items;
+        expect(others).toEqual([]);
+        expect(first).toEqual(original);
+        expect(copy.x - original.x).toBeCloseTo(60 / scale);
+        expect(copy.y - original.y).toBeCloseTo(20 / scale);
+        expect(store.selection()).toEqual([copy.id]);
+        expect(stage.findOne(`#${original.id}`)!.x()).toBeCloseTo(original.x);
+        expect(stage.find('Image')).toHaveLength(2);
+        store.undo();
+        expect(store.board()).toBe(before);
+      });
+    });
+
     it('undoes and redoes with keys and buttons', async () => {
       const { fixture, element, button, view, stage, store, settle } = await setup();
       const press = (key: string, init: KeyboardEventInit, target: Element = document.body) => {

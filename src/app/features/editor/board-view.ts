@@ -16,11 +16,19 @@ import { EditorStore } from './editor-store';
 import { isTextEntry } from './shortcuts';
 import { tapeCursor } from './tape-cursor';
 import { findTape } from './tape-designs';
-import { Point, toBoardPoint } from './viewport';
+import { Point, toBoardPoint, wheelZoomFactor } from './viewport';
 
 const CONTROLS = 'input, button, a, dialog';
 
-/** The area the board is drawn in. Reports its size and handles space+drag panning. */
+/** Safari's own event for a trackpad pinch. Other browsers send a wheel event with Ctrl. */
+interface PinchEvent extends Event {
+  /** Compared to the start of the pinch. */
+  scale: number;
+  clientX: number;
+  clientY: number;
+}
+
+/** The area the board is drawn in. Reports its size, and handles panning and zooming by hand. */
 @Component({
   selector: 'app-board-view',
   imports: [AddPictures],
@@ -37,6 +45,9 @@ const CONTROLS = 'input, button, a, dialog';
     '(pointermove)': 'pan($event)',
     '(pointerup)': 'endPan($event)',
     '(pointercancel)': 'endPan($event)',
+    '(wheel)': 'wheelZoom($event)',
+    '(gesturestart)': 'startPinch($any($event))',
+    '(gesturechange)': 'pinch($any($event))',
     '(window:keydown.space)': 'pressSpace($event)',
     '(window:keyup)': 'releaseSpace($event)',
     '(window:blur)': 'spaceHeld.set(false)',
@@ -47,6 +58,7 @@ export class BoardView {
   readonly filesOver = input(false);
 
   protected readonly store = inject(EditorStore);
+  private readonly canvas = inject(BoardCanvas);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly surface = viewChild.required<ElementRef<HTMLDivElement>>('surface');
 
@@ -61,17 +73,17 @@ export class BoardView {
   protected readonly spaceHeld = signal(false);
   protected readonly panning = signal(false);
   protected hovered = false;
+  private pinchScale = 1;
   private pointer: { id: number; x: number; y: number } | null = null;
 
   constructor() {
-    const canvas = inject(BoardCanvas);
     const destroyRef = inject(DestroyRef);
 
     afterNextRender(() => {
       const measure = () =>
         this.store.setViewport({ width: this.host.clientWidth, height: this.host.clientHeight });
       measure();
-      canvas.mount(this.surface().nativeElement);
+      this.canvas.mount(this.surface().nativeElement);
       const observer = new ResizeObserver(measure);
       observer.observe(this.host);
       destroyRef.onDestroy(() => observer.disconnect());
@@ -80,13 +92,46 @@ export class BoardView {
 
   /** The board point under a position in the window, or null when that is not on the board. */
   boardPointAt(clientX: number, clientY: number): Point | null {
-    const { left, top } = this.host.getBoundingClientRect();
-    const x = clientX - left;
-    const y = clientY - top;
+    const { x, y } = this.viewportPoint(clientX, clientY);
     const area = this.store.visibleArea();
     const onBoard =
       x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height;
     return onBoard ? toBoardPoint(this.store.view(), { x, y }) : null;
+  }
+
+  /** Without Ctrl or Cmd, scrolling is left to the browser. */
+  protected wheelZoom(event: WheelEvent): void {
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      this.zoomAt(event, wheelZoomFactor(event));
+    }
+  }
+
+  protected startPinch(event: PinchEvent): void {
+    if (!isTouchScreen()) {
+      event.preventDefault();
+      this.pinchScale = event.scale;
+    }
+  }
+
+  protected pinch(event: PinchEvent): void {
+    if (!isTouchScreen()) {
+      event.preventDefault();
+      this.zoomAt(event, event.scale / this.pinchScale);
+      this.pinchScale = event.scale;
+    }
+  }
+
+  private zoomAt({ clientX, clientY }: { clientX: number; clientY: number }, factor: number): void {
+    // Konva would lose track of where an item is held.
+    if (!this.canvas.isItemInHand()) {
+      this.store.zoomBy(factor, this.viewportPoint(clientX, clientY));
+    }
+  }
+
+  private viewportPoint(clientX: number, clientY: number): Point {
+    const { left, top } = this.host.getBoundingClientRect();
+    return { x: clientX - left, y: clientY - top };
   }
 
   protected pressSpace(event: Event): void {
@@ -134,4 +179,9 @@ export class BoardView {
       this.panning.set(false);
     }
   }
+}
+
+/** iPhones and iPads send the same pinch events for fingers, which still zoom the page. */
+function isTouchScreen(): boolean {
+  return navigator.maxTouchPoints > 0;
 }

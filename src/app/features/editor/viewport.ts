@@ -28,6 +28,9 @@ const MIN_SCALE = 0.1;
 const MAX_SCALE = 4;
 /** How much of the board always stays on screen when panning. */
 const KEEP_VISIBLE = 64;
+/** A mouse wheel jumps far in one notch, a trackpad pinch moves in tiny steps. This evens them out. */
+const MAX_WHEEL_STEP = 30;
+const WHEEL_LINE = 16;
 
 export const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max);
@@ -44,23 +47,36 @@ export function fitView(board: Size, viewport: Size): View {
   };
 }
 
-/** Zooms around the middle of the viewport. */
-export function zoomView(view: View, factor: number, board: Size, viewport: Size): View {
+/** Zooms while one position in the viewport stays still. That is the middle, unless given. */
+export function zoomView(
+  view: View,
+  factor: number,
+  board: Size,
+  viewport: Size,
+  around: Point = { x: viewport.width / 2, y: viewport.height / 2 },
+): View {
   // A fitted board can already be below the usual minimum in a very small window.
   const min = Math.min(MIN_SCALE, fitView(board, viewport).scale);
   const scale = clamp(view.scale * factor, min, MAX_SCALE);
   const ratio = scale / view.scale;
-  const centerX = viewport.width / 2;
-  const centerY = viewport.height / 2;
   return keepBoardVisible(
     {
       scale,
-      x: centerX - (centerX - view.x) * ratio,
-      y: centerY - (centerY - view.y) * ratio,
+      x: around.x - (around.x - view.x) * ratio,
+      y: around.y - (around.y - view.y) * ratio,
     },
     board,
     viewport,
   );
+}
+
+/** How much a turn of the wheel, or a trackpad pinch, zooms. */
+export function wheelZoomFactor({
+  deltaY,
+  deltaMode,
+}: Pick<WheelEvent, 'deltaY' | 'deltaMode'>): number {
+  const pixels = deltaMode === 0 ? deltaY : deltaY * WHEEL_LINE;
+  return 2 ** (-clamp(pixels, -MAX_WHEEL_STEP, MAX_WHEEL_STEP) / 100);
 }
 
 export function panView(view: View, dx: number, dy: number, board: Size, viewport: Size): View {

@@ -18,7 +18,7 @@ import { BACKGROUND_PATTERNS, findPattern, patternUrl, tileResolution } from './
 import { CROP_MESSAGES, cropOutline } from './crop';
 import { canHaveBorder } from './cut-pictures';
 import { EditorStore } from './editor-store';
-import { idsTouching, rectBetween } from './items';
+import { copiesOf, idsTouching, rectBetween, straightened } from './items';
 import { CUT_MESSAGES } from './lasso';
 import { regionBounds } from './regions';
 import { TAPE_DESIGNS, TAPE_WIDTH, findTape } from './tape-designs';
@@ -96,6 +96,8 @@ export class BoardCanvas {
   private readonly itemNodes = new Map<string, Konva.Shape>();
   /** The strip being laid. It joins the board when the pointer is released. */
   private readonly strip = signal<TapeItem | null>(null);
+  /** Stand-ins for the originals while copies are dragged out. Not part of the board. */
+  private readonly leftBehind = signal<ReadonlyMap<string, BoardItem>>(new Map());
   /** The marquee, strip or cutting line being drawn. */
   private drawing: AbortController | null = null;
   private shadowColor = 'black';
@@ -292,12 +294,26 @@ export class BoardCanvas {
     });
 
     this.itemGroup.on('dragstart', () => (dragged = this.store.selection()));
+    // Alt can be pressed or let go at any time during the drag.
+    this.itemGroup.on<'dragmove'>('dragmove', ({ evt }) => {
+      if (evt.altKey !== this.leftBehind().size > 0) {
+        this.leftBehind.set(evt.altKey ? this.standInsFor(dragged) : new Map());
+      }
+    });
     // Konva reports each dragged item. The first one moves them all, which leaves no distance
     // for the others.
     this.itemGroup.on('dragend', ({ target }) => {
+      const copying = this.leftBehind().size > 0;
+      this.leftBehind.set(new Map());
       const item = this.store.board().items.find(({ id }) => id === target.id());
       if (item && (target.x() !== item.x || target.y() !== item.y)) {
-        this.store.moveItems(dragged, target.x() - item.x, target.y() - item.y);
+        const [dx, dy] = [target.x() - item.x, target.y() - item.y];
+        if (copying) {
+          this.store.copyItemsTo(dragged, dx, dy);
+        } else {
+          this.store.moveItems(dragged, dx, dy);
+        }
+        // Also puts the originals back after a copy.
         this.drawItems();
       }
     });
@@ -375,6 +391,11 @@ export class BoardCanvas {
     });
 
     return () => this.drawing?.abort();
+  }
+
+  private standInsFor(ids: readonly string[]): ReadonlyMap<string, BoardItem> {
+    const { items } = this.store.board();
+    return new Map(ids.flatMap((id) => copiesOf(items, [id]).map((copy) => [id, copy] as const)));
   }
 
   /** Selects what the rectangle touches, on top of what was already selected. */
@@ -465,7 +486,11 @@ export class BoardCanvas {
   private drawItems(): void {
     const { items: boardItems, width, height } = this.store.board();
     const strip = this.strip();
-    const items = strip ? [...boardItems, strip] : boardItems;
+    const leftBehind = this.leftBehind();
+    const items = [
+      ...boardItems.flatMap((item) => [leftBehind.get(item.id) ?? [], item].flat()),
+      ...(strip ? [strip] : []),
+    ];
     const selection = this.store.selection();
     const pictures = this.pictures();
     this.itemGroup.clip({ x: 0, y: 0, width, height });
@@ -659,11 +684,23 @@ export class BoardCanvas {
     let node = this.itemNodes.get(item.id);
     if (!node) {
       node = create();
-      node.setAttrs({ id: item.id, draggable: true, dragDistance: DRAG_DISTANCE });
+      node.setAttrs({
+        id: item.id,
+        draggable: true,
+        dragDistance: DRAG_DISTANCE,
+        dragBoundFunc: (to: Point, event: MouseEvent | TouchEvent) =>
+          event.shiftKey ? this.straightMove(item.id, to) : to,
+      });
       this.itemNodes.set(item.id, node);
       this.itemGroup.add(node);
     }
     return node;
+  }
+
+  /** Both positions are in screen pixels, as Konva wants them. */
+  private straightMove(id: string, to: Point): Point {
+    const item = this.store.board().items.find((candidate) => candidate.id === id);
+    return item ? straightened(this.itemGroup.getAbsoluteTransform().point(item), to) : to;
   }
 
   /** Puts the node in front of those already drawn, and where the board says it is. */

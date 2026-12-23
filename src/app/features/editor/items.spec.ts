@@ -11,6 +11,7 @@ import {
   pictureSize,
   placeItems,
   rectBetween,
+  straightened,
 } from './items';
 
 const board = { width: 1600, height: 1200 };
@@ -42,6 +43,12 @@ describe('items', () => {
     expect(bottomRight.x).toBeCloseTo(50);
     expect(centerOf(turned).x).toBeCloseTo(75);
     expect(centerOf(turned).y).toBeCloseTo(150);
+  });
+
+  it('straightens a drag along its longer direction', () => {
+    const from = { x: 10, y: 10 };
+    expect(straightened(from, { x: 40, y: 20 })).toEqual({ x: 40, y: 10 });
+    expect(straightened(from, { x: 5, y: -30 })).toEqual({ x: 10, y: -30 });
   });
 
   it('goes by the visible part of a cut picture', () => {

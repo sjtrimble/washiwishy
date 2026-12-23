@@ -5,6 +5,7 @@ import {
   resizeView,
   toBoardPoint,
   visibleBoard,
+  wheelZoomFactor,
   zoomView,
 } from './viewport';
 
@@ -33,6 +34,24 @@ describe('viewport', () => {
     const is = boardPointAt(after, 500, 456);
     expect(is.x).toBeCloseTo(was.x);
     expect(is.y).toBeCloseTo(was.y);
+  });
+
+  it('keeps the point under the pointer still while zooming', () => {
+    const before = fitView(board, viewport);
+    const after = zoomView(before, 1.25, board, viewport, { x: 300, y: 200 });
+    const was = boardPointAt(before, 300, 200);
+    const is = boardPointAt(after, 300, 200);
+    expect(is.x).toBeCloseTo(was.x);
+    expect(is.y).toBeCloseTo(was.y);
+  });
+
+  it('zooms in when scrolling up, without jumping for a whole notch', () => {
+    const factor = (deltaY: number, deltaMode = 0) => wheelZoomFactor({ deltaY, deltaMode });
+    expect(factor(-5)).toBeGreaterThan(1);
+    expect(factor(5)).toBeLessThan(1);
+    expect(factor(-5) * factor(5)).toBeCloseTo(1);
+    expect(factor(-1000)).toBeLessThan(1.25);
+    expect(factor(-1, 1)).toBeGreaterThan(factor(-1));
   });
 
   it('limits zoom in both directions', () => {

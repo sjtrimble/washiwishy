@@ -13,7 +13,14 @@ import {
   withoutScraps,
 } from './cut-pictures';
 import { Gesture, History, record, redo, startHistory, undo } from './history';
-import { Placement, duplicatesOf, keepCenterOnBoard, moveItems, placeItems } from './items';
+import {
+  Placement,
+  copiesOf,
+  duplicatesOf,
+  keepCenterOnBoard,
+  moveItems,
+  placeItems,
+} from './items';
 import { CutProblem, cutWithLasso } from './lasso';
 import { LayerMove, canReorder, reorder } from './layers';
 import {
@@ -51,6 +58,8 @@ export class EditorStore {
   private readonly shapeToCrop = signal<CropShape>('rectangle');
   /** The two parts of the latest cut, until something else is selected. */
   private readonly lastCut = signal<{ cutoutId: string; scrapId: string } | null>(null);
+  /** What was copied, where the next paste starts from. */
+  private copied: readonly BoardItem[] = [];
   private readonly placeholderState = signal<readonly Placeholder[]>([]);
 
   readonly board = computed(() => this.history().present);
@@ -125,6 +134,17 @@ export class EditorStore {
     if (cut && !ids.some((id) => id === cut.cutoutId || id === cut.scrapId)) {
       this.lastCut.set(null);
     }
+  }
+
+  selectAll(): void {
+    this.pickTape(null);
+    this.select(this.board().items.map(({ id }) => id));
+  }
+
+  /** Puts every tool away, so the pointer selects again. */
+  putToolsAway(): void {
+    this.pickCutter(null);
+    this.pickTape(null);
   }
 
   /** Picks up a cutting tool, or puts it away with null. Needs exactly one selected picture. */
@@ -261,6 +281,40 @@ export class EditorStore {
     this.addItems(duplicatesOf(board.items, this.selection(), board));
   }
 
+  /** Leaves the originals where they are and puts moved copies on top. */
+  copyItemsTo(ids: readonly string[], dx: number, dy: number): void {
+    const board = this.board();
+    const copies = copiesOf(board.items, ids);
+    this.addItems(
+      moveItems(
+        copies,
+        copies.map(({ id }) => id),
+        dx,
+        dy,
+        board,
+      ),
+    );
+  }
+
+  copySelected(): void {
+    this.copied = this.selectedItems();
+  }
+
+  /** In the same place if that is free, such as after a cut. Otherwise a step further each time. */
+  pasteCopied(): void {
+    const [first] = this.copied;
+    if (!first) {
+      return;
+    }
+    const board = this.board();
+    const ids = this.copied.map(({ id }) => id);
+    const taken = board.items.some(({ x, y }) => x === first.x && y === first.y);
+    const pasted = taken ? duplicatesOf(this.copied, ids, board) : copiesOf(this.copied, ids);
+    this.pickTape(null);
+    this.addItems(pasted);
+    this.copied = pasted;
+  }
+
   removeSelected(): void {
     const ids = this.selection();
     if (ids.length > 0) {
@@ -287,6 +341,10 @@ export class EditorStore {
 
   zoomOut(): void {
     this.zoomBy(1 / ZOOM_STEP);
+  }
+
+  zoomToFullSize(): void {
+    this.zoomBy(1 / this.view().scale);
   }
 
   fit(): void {
@@ -325,8 +383,9 @@ export class EditorStore {
     this.selectedIds.update((selected) => selected.filter((id) => ids.has(id)));
   }
 
-  private zoomBy(factor: number): void {
-    this.customView.set(zoomView(this.view(), factor, this.board(), this.viewport()));
+  /** Keeps a position in the viewport still, or the middle without one. */
+  zoomBy(factor: number, around?: Point): void {
+    this.customView.set(zoomView(this.view(), factor, this.board(), this.viewport(), around));
   }
 }
 

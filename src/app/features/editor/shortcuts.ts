@@ -1,10 +1,18 @@
-/** Which keys do what in the editor, and how they are listed for people. */
+/**
+ * Which keys do what in the editor, and how they are listed for people. Every editor shortcut
+ * belongs here. EditorPage carries them out.
+ *
+ * Copy, cut and paste are listed here, but EditorPage gets them as the browser's clipboard events.
+ * Only those can also carry pictures from outside the app. Dragging with a key held is in
+ * BoardCanvas and BoardView.
+ */
 
 import { Cutter } from './cut-pictures';
 import { LayerMove } from './layers';
 
 export type Shortcut =
   | { action: 'remove' | 'duplicate' | 'deselect' | 'undo' | 'redo' | Cutter | 'help' }
+  | { action: 'selectTool' | 'selectAll' | 'zoomIn' | 'zoomOut' | 'zoomToFullSize' | 'fit' }
   | { action: 'layer'; move: LayerMove }
   | { action: 'nudge'; dx: number; dy: number };
 
@@ -36,7 +44,19 @@ export function shortcutFor(
     return null;
   }
   if (event.metaKey || event.ctrlKey) {
+    // By position too, because some keyboards need Shift to type a number.
+    if (!event.shiftKey && (event.key === '0' || event.code === 'Digit0')) {
+      return { action: 'zoomToFullSize' };
+    }
     switch (event.key.toLowerCase()) {
+      // Plus shares a key with = on many keyboards, and works without Shift.
+      case '+':
+      case '=':
+        return { action: 'zoomIn' };
+      case '-':
+        return { action: 'zoomOut' };
+      case 'a':
+        return event.shiftKey ? null : { action: 'selectAll' };
       case 'd':
         return event.shiftKey ? null : { action: 'duplicate' };
       case 'z':
@@ -53,6 +73,10 @@ export function shortcutFor(
     const distance = event.shiftKey ? BIG_NUDGE : NUDGE;
     return { action: 'nudge', dx: arrow[0] * distance, dy: arrow[1] * distance };
   }
+  // By position, because Shift changes the character.
+  if (event.shiftKey && event.code === 'Digit1') {
+    return { action: 'fit' };
+  }
   switch (event.key) {
     // Capital with Caps Lock on.
     case 'l':
@@ -61,6 +85,9 @@ export function shortcutFor(
     case 'c':
     case 'C':
       return event.shiftKey ? null : { action: 'crop' };
+    case 'v':
+    case 'V':
+      return event.shiftKey ? null : { action: 'selectTool' };
     case 'Delete':
     case 'Backspace':
       return { action: 'remove' };
@@ -135,17 +162,34 @@ export const SHORTCUT_GROUPS: readonly { heading: string; shortcuts: readonly Sh
       },
       { label: 'Lasso the selected picture', combos: [['L']] },
       { label: 'Crop the selected picture', combos: [['C']] },
+      { label: 'Copy', combos: [['Mod', 'C']] },
+      { label: 'Cut', combos: [['Mod', 'X']] },
+      { label: 'Paste', combos: [['Mod', 'V']] },
       { label: 'Duplicate', combos: [['Mod', 'D']] },
+      { label: 'Drag out a copy', combos: [['Alt', 'Drag']] },
       { label: 'Delete', combos: [['Delete'], ['Backspace']] },
+    ],
+  },
+  {
+    heading: 'Select and move',
+    shortcuts: [
+      { label: 'Select tool', combos: [['V']] },
+      { label: 'Select all', combos: [['Mod', 'A']] },
+      { label: 'Deselect, or put a tool away', combos: [['Esc']] },
       { label: 'Nudge', combos: [['Arrow keys']] },
       { label: 'Nudge further', combos: [['Shift', 'Arrow keys']] },
-      { label: 'Deselect, or put a tool away', combos: [['Esc']] },
+      { label: 'Move in a straight line', combos: [['Shift', 'Drag']] },
     ],
   },
   { heading: 'Layers', shortcuts: LAYER_ACTIONS },
   {
     heading: 'View',
     shortcuts: [
+      { label: 'Zoom in', combos: [['Mod', '+']] },
+      { label: 'Zoom out', combos: [['Mod', '-']] },
+      { label: 'Zoom to the pointer', combos: [['Mod', 'Scroll'], ['Pinch']] },
+      { label: 'Zoom to 100%', combos: [['Mod', '0']] },
+      { label: 'Fit board to window', combos: [['Shift', '1']] },
       { label: 'Move around the board', combos: [['Space + drag']] },
       { label: 'Show shortcuts', combos: [['?']] },
     ],

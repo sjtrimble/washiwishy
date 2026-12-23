@@ -38,6 +38,27 @@ describe('shortcuts', () => {
     expect(press({ key: 'c', ctrlKey: true })).toBeNull();
   });
 
+  it.each([
+    [{ key: '=' }, 'zoomIn'],
+    [{ key: '+', shiftKey: true }, 'zoomIn'],
+    [{ key: '-' }, 'zoomOut'],
+    [{ key: '0' }, 'zoomToFullSize'],
+    [{ key: 'à', code: 'Digit0' }, 'zoomToFullSize'],
+    [{ key: 'a' }, 'selectAll'],
+  ])('maps Cmd and Ctrl with %o to %s', (init, action) => {
+    expect(press({ ...init, metaKey: true })).toEqual({ action });
+    expect(press({ ...init, ctrlKey: true })).toEqual({ action });
+    expect(press(init)).toBeNull();
+  });
+
+  it('fits with Shift+1 and picks the select tool with V alone', () => {
+    expect(press({ key: '!', code: 'Digit1', shiftKey: true })).toEqual({ action: 'fit' });
+    expect(press({ key: '1', code: 'Digit1' })).toBeNull();
+    expect(press({ key: 'v' })).toEqual({ action: 'selectTool' });
+    // Left to the browser, which turns it into a paste event.
+    expect(press({ key: 'v', metaKey: true })).toBeNull();
+  });
+
   it('writes keys the way each system does', () => {
     expect(comboLabel(['Mod', 'Shift', ']'], true)).toBe('⌘ ⇧ ]');
     expect(comboLabel(['Mod', 'Shift', ']'], false)).toBe('Ctrl + Shift + ]');
