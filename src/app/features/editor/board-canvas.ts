@@ -12,12 +12,13 @@ import Konva from 'konva';
 
 import { BoardItem, ImageItem, MultiPolygon, TapeItem } from '../../core/models/board';
 import { AssetLibrary } from '../../core/services/asset-library';
+import { newId } from '../../core/services/new-id';
 import { Toaster } from '../../core/services/toaster';
 import { BACKGROUND_PATTERNS, findPattern, patternUrl, tileResolution } from './backgrounds';
 import { CROP_MESSAGES, cropOutline } from './crop';
 import { canHaveBorder } from './cut-pictures';
 import { EditorStore } from './editor-store';
-import { idsTouching, newId, rectBetween } from './items';
+import { idsTouching, rectBetween } from './items';
 import { CUT_MESSAGES } from './lasso';
 import { regionBounds } from './regions';
 import { TAPE_DESIGNS, TAPE_WIDTH, findTape } from './tape-designs';
@@ -39,6 +40,8 @@ const SCRAP_DASH = [5, 4];
 const PAPER = 'white';
 /** Width of the white edge around cutouts, in board units. */
 const PAPER_BORDER = 10;
+/** Longer side of the pictures on the boards page, in pixels. */
+const THUMBNAIL_SIDE = 640;
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 /** Handles for a single strip of tape, which only changes length. */
 const TAPE_ENDS = ['middle-left', 'middle-right'];
@@ -67,10 +70,27 @@ export class BoardCanvas {
   private readonly pictures = signal<ReadonlyMap<string, ImageBitmap>>(new Map());
   /** Assets that are loaded or loading. */
   private readonly wantedPictures = new Set<string>();
+  /** Assets that could not be loaded. */
+  private readonly brokenPictures = signal<ReadonlySet<string>>(new Set());
+
+  /** True once everything on the board can be drawn, except pictures that are broken. */
+  readonly ready = computed(
+    () =>
+      this.tileImages().size === BACKGROUND_PATTERNS.length + TAPE_DESIGNS.length &&
+      this.store
+        .board()
+        .items.every(
+          (item) =>
+            item.kind !== 'image' ||
+            this.pictures().has(item.assetId) ||
+            this.brokenPictures().has(item.assetId),
+        ),
+  );
 
   /** Where the right-click menu is open, in window pixels. null means closed. */
   readonly menuAt = signal<Point | null>(null);
 
+  private readonly background = new Konva.Rect();
   /** Holds the items, and hides whatever hangs over the board edge. */
   private readonly itemGroup = new Konva.Group();
   private readonly itemNodes = new Map<string, Konva.Shape>();
@@ -96,8 +116,8 @@ export class BoardCanvas {
   private readonly cutOutline = new Konva.Group({ visible: false, listening: false });
   private scrapColor = 'black';
   private paperColor = 'white';
-  /** Scrap outlines help while editing and are not part of the board. Off for exported pictures. */
-  private readonly showScrapOutlines = true;
+  /** Leaves out what only helps while editing: scrap outlines, and fading while cutting. */
+  private exporting = false;
   private readonly transformer = new Konva.Transformer({
     enabledAnchors: CORNERS,
     keepRatio: true,
@@ -121,7 +141,7 @@ export class BoardCanvas {
       getComputedStyle(container).getPropertyValue(token).trim() || 'black';
     const stage = new Konva.Stage({ container });
     const backgroundLayer = new Konva.Layer({ listening: false });
-    const background = new Konva.Rect({
+    this.background.setAttrs({
       shadowColor: color('--color-ink'),
       shadowOpacity: 0.25,
       shadowBlur: 24,
@@ -146,7 +166,7 @@ export class BoardCanvas {
       line.setAttrs({ closed: true, lineJoin: 'round', strokeScaleEnabled: false });
       this.cutOutline.add(line);
     }
-    backgroundLayer.add(background);
+    backgroundLayer.add(this.background);
     itemLayer.add(this.itemGroup, this.placeholderGroup, this.transformer, this.marquee);
     // On its own layer, so the pictures are not drawn again for every move of the pointer.
     const cutLayer = new Konva.Layer({ listening: false });
@@ -162,7 +182,7 @@ export class BoardCanvas {
         stage.scale({ x: scale, y: scale });
         stage.position({ x, y });
       },
-      () => this.drawBackground(background),
+      () => this.drawBackground(),
       () => {
         // With tape or a cutting tool in hand, every press on the board goes to the stage.
         const cutting = this.store.cutTarget() !== null;
@@ -206,6 +226,43 @@ export class BoardCanvas {
     const active = this.drawing !== null && !this.drawing.signal.aborted;
     this.drawing?.abort();
     return active;
+  }
+
+  /** A small picture of the finished board. null when it cannot be made. */
+  async thumbnail(): Promise<Blob | null> {
+    const canvas = untracked(() => this.paintBoard(THUMBNAIL_SIDE));
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+  }
+
+  /** The board alone, whatever the zoom, selection or tool in use. */
+  private paintBoard(longSide: number): HTMLCanvasElement {
+    const board = this.store.board();
+    const size = longSide / Math.max(board.width, board.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(board.width * size);
+    canvas.height = Math.round(board.height * size);
+    const redraw = () => {
+      this.drawBackground();
+      this.drawItems();
+    };
+    this.exporting = true;
+    try {
+      redraw();
+      const scale = this.background.getAbsoluteScale().x;
+      const area = {
+        ...this.background.getAbsolutePosition(),
+        width: board.width * scale,
+        height: board.height * scale,
+        pixelRatio: size / scale,
+      };
+      for (const node of [this.background, this.itemGroup]) {
+        canvas.getContext('2d')?.drawImage(node.toCanvas(area), 0, 0, canvas.width, canvas.height);
+      }
+    } finally {
+      this.exporting = false;
+      redraw();
+    }
+    return canvas;
   }
 
   /** Turns pointer actions into store changes. Returns a function that stops listening. */
@@ -518,7 +575,7 @@ export class BoardCanvas {
       context.fillRect(0, 0, width, height);
     }
     context.restore();
-    if (!isScrap || !this.showScrapOutlines) {
+    if (!isScrap || this.exporting) {
       return;
     }
     // A light line under dark dashes, so it shows on any picture.
@@ -547,7 +604,7 @@ export class BoardCanvas {
   /** Everything but the picture being cut fades. */
   private opacityOf({ id }: BoardItem): number {
     const target = this.store.cutTarget();
-    return target && target.id !== id ? FADED : 1;
+    return target && target.id !== id && !this.exporting ? FADED : 1;
   }
 
   private drawTape(item: TapeItem): void {
@@ -677,15 +734,17 @@ export class BoardCanvas {
       }
     } catch {
       if (this.wantedPictures.has(assetId)) {
+        this.brokenPictures.update((broken) => new Set(broken).add(assetId));
         this.toaster.show("A picture on this board couldn't be loaded.", 'error');
       }
     }
   }
 
-  private drawBackground(rect: Konva.Rect): void {
+  private drawBackground(): void {
+    const rect = this.background;
     const { width, height, background } = this.store.board();
     rect.size({ width, height });
-    rect.opacity(this.store.cutTarget() ? FADED : 1);
+    rect.opacity(this.store.cutTarget() && !this.exporting ? FADED : 1);
 
     if (background.kind === 'color') {
       rect.setAttrs({ fill: background.value, fillPriority: 'color' });

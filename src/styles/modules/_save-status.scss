@@ -1,0 +1,11 @@
+app-save-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+
+  .failed {
+    color: var(--color-danger);
+  }
+}

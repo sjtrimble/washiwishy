@@ -1,6 +1,8 @@
 import { Injectable, computed, signal } from '@angular/core';
 
 import { Background, Board, BoardItem, ImageItem, TapeItem } from '../../core/models/board';
+import { newBoard } from '../../core/services/new-board';
+import { newId } from '../../core/services/new-id';
 import { CropShape, cropBetween } from './crop';
 import {
   Cutter,
@@ -11,10 +13,9 @@ import {
   withoutScraps,
 } from './cut-pictures';
 import { Gesture, History, record, redo, startHistory, undo } from './history';
-import { Placement, duplicatesOf, keepCenterOnBoard, moveItems, newId, placeItems } from './items';
+import { Placement, duplicatesOf, keepCenterOnBoard, moveItems, placeItems } from './items';
 import { CutProblem, cutWithLasso } from './lasso';
 import { LayerMove, canReorder, reorder } from './layers';
-import { SAMPLE_BOARD } from './sample-board';
 import {
   Point,
   Size,
@@ -38,7 +39,7 @@ export interface Placeholder {
 @Injectable()
 export class EditorStore {
   /** Every board change goes through here. Selection and view are kept outside it. */
-  private readonly history = signal<History<Board>>(startHistory(SAMPLE_BOARD));
+  private readonly history = signal<History<Board>>(startHistory(newBoard('', 'landscape')));
   private readonly viewportState = signal<Size>({ width: 0, height: 0 });
   /** null means "fit the window", which stays fitted as the window changes. */
   private readonly customView = signal<View | null>(null);
@@ -94,6 +95,11 @@ export class EditorStore {
     return cutouts.length > 0 ? cutouts.every((cutout) => cutout.paperBorder) : null;
   });
   readonly placeholders = this.placeholderState.asReadonly();
+
+  /** Replaces the empty board that the editor starts with. */
+  open(board: Board): void {
+    this.history.set(startHistory(board));
+  }
 
   /** Pass the same gesture for every color of one visit to the color picker. */
   setBackground(background: Background, gesture?: Gesture): void {

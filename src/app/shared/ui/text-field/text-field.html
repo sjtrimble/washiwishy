@@ -1,0 +1,11 @@
+<label>
+  <span>{{ label() }}</span>
+  <input
+    type="text"
+    autocomplete="off"
+    [value]="value()"
+    [placeholder]="placeholder()"
+    [attr.maxlength]="maxLength()"
+    (input)="type($event)"
+  />
+</label>

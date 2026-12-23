@@ -1,0 +1,18 @@
+app-board-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+
+  > .message {
+    display: grid;
+    gap: var(--space-3);
+    margin: auto;
+    padding: var(--space-5);
+    text-align: center;
+  }
+
+  > .message p,
+  > p {
+    color: var(--color-ink-muted);
+  }
+}

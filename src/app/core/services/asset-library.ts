@@ -1,6 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
 import { Asset } from '../models/asset';
+import { Database } from './database';
 
 export interface AssetFiles {
   /** Exactly the file the person added. Prints are made from this. */
@@ -9,69 +10,82 @@ export interface AssetFiles {
   screen: Blob;
 }
 
-const DATABASE = 'washiwishy';
-const VERSION = 1;
-const ASSETS = 'assets';
-const FILES = 'asset-files';
+/** Name of the browser lock that every open board shares, in all tabs. */
+const IN_USE = 'washiwishy-assets-in-use';
 
 /**
- * Keeps pictures in this browser, in IndexedDB. Files stay when their picture leaves the board,
- * because undo can bring it back. Anything that deletes files must check the undo history too.
+ * Keeps pictures in this browser. Files stay when their picture leaves an open board, because
+ * undo can bring it back. They are only deleted while no board is open.
  */
 @Injectable({ providedIn: 'root' })
 export class AssetLibrary {
-  private database: Promise<IDBDatabase> | null = null;
+  private readonly database = inject(Database);
 
   async save(asset: Asset, files: AssetFiles): Promise<void> {
-    const database = await this.open();
-    await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction([ASSETS, FILES], 'readwrite');
-      transaction.oncomplete = () => resolve();
-      transaction.onabort = () => reject(transaction.error);
-      transaction.objectStore(ASSETS).put(asset);
-      transaction.objectStore(FILES).put(files, asset.id);
+    await this.database.run(['assets', 'asset-files'], 'readwrite', (store) => {
+      store('assets').put(asset);
+      return store('asset-files').put(files, asset.id);
     });
   }
 
   async screenCopy(assetId: string): Promise<Blob> {
-    const database = await this.open();
-    return new Promise((resolve, reject) => {
-      const request = database.transaction(FILES).objectStore(FILES).get(assetId);
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const files = request.result as AssetFiles | undefined;
-        if (files) {
-          resolve(files.screen);
-        } else {
-          reject(new Error(`No files saved for asset ${assetId}`));
-        }
-      };
+    const files = await this.database.run<AssetFiles | undefined>(
+      ['asset-files'],
+      'readonly',
+      (store) => store('asset-files').get(assetId),
+    );
+    if (!files) {
+      throw new Error(`No files saved for asset ${assetId}`);
+    }
+    return files.screen;
+  }
+
+  /** Stops deleteUnused, in every tab, until the signal aborts. Resolves once that is certain. */
+  keepAll(until: AbortSignal): Promise<void> {
+    return new Promise((resolve) => {
+      if (!canLock()) {
+        resolve();
+        return;
+      }
+      navigator.locks
+        .request(IN_USE, { mode: 'shared' }, () => {
+          resolve();
+          return new Promise<void>((release) => {
+            if (until.aborted) {
+              release();
+            }
+            until.addEventListener('abort', () => release());
+          });
+        })
+        .catch(() => resolve());
     });
   }
 
-  private open(): Promise<IDBDatabase> {
-    this.database ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(DATABASE, VERSION);
-      request.onupgradeneeded = () => {
-        request.result.createObjectStore(ASSETS, { keyPath: 'id' });
-        request.result.createObjectStore(FILES);
-      };
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const database = request.result;
-        // Browsers can close a database, for example when storage is cleared. Reopen next time.
-        database.onclose = () => (this.database = null);
-        // Lets another tab upgrade to a newer version.
-        database.onversionchange = () => {
-          database.close();
-          this.database = null;
+  /** Deletes files that no board uses. Does nothing while a board is open in any tab. */
+  async deleteUnused(findUsed: () => Promise<ReadonlySet<string>>): Promise<void> {
+    if (!canLock()) {
+      return;
+    }
+    await navigator.locks.request(IN_USE, { ifAvailable: true }, async (lock) => {
+      if (!lock) {
+        return;
+      }
+      const used = await findUsed();
+      await this.database.run(['assets', 'asset-files'], 'readwrite', (store) => {
+        const saved = store('assets').getAllKeys();
+        saved.onsuccess = () => {
+          for (const id of saved.result.filter((key) => !used.has(String(key)))) {
+            store('assets').delete(id);
+            store('asset-files').delete(id);
+          }
         };
-        resolve(database);
-      };
-    }).catch((error: unknown) => {
-      this.database = null;
-      throw error;
+        return saved;
+      });
     });
-    return this.database;
   }
+}
+
+/** Browsers leave locks out on plain http, except on localhost. Unused files then just stay. */
+function canLock(): boolean {
+  return 'locks' in navigator;
 }

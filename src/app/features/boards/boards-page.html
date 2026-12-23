@@ -1,2 +1,76 @@
-<h1>Your boards</h1>
-<p>Boards will live here soon.</p>
+<header>
+  <h1>Your boards</h1>
+  @if (store.boards()?.length) {
+    <button appButton type="button" variant="primary" (click)="creating.set(true)">
+      New board
+    </button>
+  }
+</header>
+
+@if (loadFailed()) {
+  <div class="note">
+    <p>Your browser couldn't open your boards. Private windows sometimes block saving.</p>
+    <button appButton type="button" (click)="load()">Try again</button>
+  </div>
+} @else if (store.boards(); as boards) {
+  <ul>
+    @for (board of boards; track board.id) {
+      <li>
+        <a [routerLink]="['/boards', board.id]">
+          <span class="room">
+            @if (board.thumbnailUrl; as url) {
+              <img [src]="url" alt="" [width]="board.width" [height]="board.height" />
+            } @else {
+              <span class="sheet" [style.aspect-ratio]="board.width / board.height"></span>
+            }
+          </span>
+          <span class="name">{{ board.name }}</span>
+        </a>
+        <button
+          appIconButton
+          type="button"
+          aria-haspopup="menu"
+          [label]="'Options for ' + board.name"
+          (click)="openMenu($event, board)"
+        >
+          <svg viewBox="0 0 20 20" width="20" height="20" fill="currentColor" aria-hidden="true">
+            <circle cx="4" cy="10" r="1.75" />
+            <circle cx="10" cy="10" r="1.75" />
+            <circle cx="16" cy="10" r="1.75" />
+          </svg>
+        </button>
+      </li>
+    } @empty {
+      <li class="note">
+        <p>No boards yet. Got something to look forward to?</p>
+        <button appButton type="button" variant="primary" (click)="creating.set(true)">
+          Make your first board
+        </button>
+      </li>
+    }
+  </ul>
+}
+
+<app-new-board-dialog [(open)]="creating" (create)="create($event)" />
+
+@if (chosen(); as board) {
+  @if (menuAt(); as at) {
+    <app-menu [label]="'Options for ' + board.name" [at]="at" (closed)="menuAt.set(null)">
+      <button appMenuItem type="button" (click)="renaming.set(true)">Rename</button>
+      <button appMenuItem type="button" (click)="duplicate(board)">Duplicate</button>
+      <button appMenuItem type="button" (click)="deleting.set(true)">Delete</button>
+    </app-menu>
+  }
+  <app-rename-board-dialog
+    [current]="board.name"
+    [(open)]="renaming"
+    (rename)="rename(board, $event)"
+  />
+  <app-dialog heading="Delete this board?" [(open)]="deleting">
+    <p>"{{ board.name }}" will be gone for good. This can't be undone.</p>
+    <div dialogActions>
+      <button appButton type="button" (click)="deleting.set(false)">Keep it</button>
+      <button appButton type="button" variant="danger" (click)="delete(board)">Delete board</button>
+    </div>
+  </app-dialog>
+}

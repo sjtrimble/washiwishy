@@ -9,7 +9,11 @@
   </div>
 </div>
 <aside>
-  <h1>{{ store.board().name }}</h1>
+  <header>
+    <a routerLink="/boards">All boards</a>
+    <h1>{{ store.board().name }}</h1>
+    <app-save-status />
+  </header>
   <app-add-pictures />
   <app-tape-tray />
   <app-background-picker />

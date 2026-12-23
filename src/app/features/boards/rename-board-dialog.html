@@ -1,0 +1,14 @@
+<app-dialog heading="Rename board" [(open)]="open">
+  <form (submit)="submit($event)">
+    <app-text-field
+      label="Name"
+      placeholder="Leave blank for a surprise"
+      [maxLength]="maxLength"
+      [(value)]="name"
+    />
+    <div class="actions">
+      <button appButton type="button" (click)="open.set(false)">Cancel</button>
+      <button appButton type="submit" variant="primary">Rename</button>
+    </div>
+  </form>
+</app-dialog>

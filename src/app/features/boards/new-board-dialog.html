@@ -1,0 +1,34 @@
+<app-dialog heading="New board" [(open)]="open">
+  <form (submit)="submit($event)">
+    <app-text-field
+      label="Name"
+      placeholder="Leave blank for a surprise"
+      [maxLength]="maxLength"
+      [(value)]="name"
+    />
+    <fieldset>
+      <legend>Shape</legend>
+      <div class="shapes">
+        @for (shape of shapes; track shape.preset) {
+          <label>
+            <input
+              type="radio"
+              name="preset"
+              [value]="shape.preset"
+              [checked]="preset() === shape.preset"
+              (change)="preset.set(shape.preset)"
+            />
+            <span class="room">
+              <span class="sheet" [style.aspect-ratio]="shape.width / shape.height"></span>
+            </span>
+            {{ shape.label }}
+          </label>
+        }
+      </div>
+    </fieldset>
+    <div class="actions">
+      <button appButton type="button" (click)="open.set(false)">Cancel</button>
+      <button appButton type="submit" variant="primary">Create board</button>
+    </div>
+  </form>
+</app-dialog>

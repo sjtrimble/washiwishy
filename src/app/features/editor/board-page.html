@@ -1,0 +1,21 @@
+@if (board.isLoading()) {
+  <p class="message">Opening your board</p>
+} @else if (board.error()) {
+  <div class="message">
+    <h1>This board won't open</h1>
+    @if (isNewer()) {
+      <p>It was saved by a newer version of washiwishy. Refresh the page to update.</p>
+    } @else {
+      <p>Your browser couldn't read it. Refresh the page to try again.</p>
+    }
+    <a routerLink="/boards">Back to your boards</a>
+  </div>
+} @else if (board.value(); as saved) {
+  <app-editor-page [board]="saved" />
+} @else {
+  <div class="message">
+    <h1>This board isn't here</h1>
+    <p>It may have been deleted, or made in another browser.</p>
+    <a routerLink="/boards">Back to your boards</a>
+  </div>
+}

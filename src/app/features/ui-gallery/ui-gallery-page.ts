@@ -7,11 +7,12 @@ import { IconButton } from '../../shared/ui/icon-button/icon-button';
 import { Menu } from '../../shared/ui/menu/menu';
 import { MenuItem } from '../../shared/ui/menu/menu-item';
 import { Panel } from '../../shared/ui/panel/panel';
+import { TextField } from '../../shared/ui/text-field/text-field';
 
 /** Development-only page showing every shared component. */
 @Component({
   selector: 'app-ui-gallery-page',
-  imports: [Button, Dialog, IconButton, Menu, MenuItem, Panel],
+  imports: [Button, Dialog, IconButton, Menu, MenuItem, Panel, TextField],
   templateUrl: './ui-gallery-page.html',
 })
 export class UiGalleryPage {

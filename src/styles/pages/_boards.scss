@@ -1,9 +1,101 @@
 app-boards-page {
   display: grid;
-  gap: var(--space-3);
+  align-content: start;
+  gap: var(--space-5);
+  width: min(72rem, 100%);
+  margin: 0 auto;
   padding: var(--space-6) var(--space-5);
 
-  p {
+  > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  > ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li:not(.note) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  // The link covers the whole card, and the options button lies on its second row.
+  li > a {
+    display: grid;
+    grid-row: 1;
+    grid-column: 1 / -1;
+    gap: var(--space-2);
+    border-radius: var(--radius-md);
+    color: var(--color-ink);
+    text-decoration: none;
+  }
+
+  li > button {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  // Only in the list, as the dialogs on this page have shapes of their own.
+  // The same size for every board, so the names line up.
+  li .room {
+    display: grid;
+    aspect-ratio: 4 / 3;
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+    place-items: center;
+    transition: background var(--duration-fast) var(--ease-out);
+  }
+
+  li > a:hover .room {
+    background: var(--color-accent-soft);
+  }
+
+  li img,
+  li .sheet {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 0;
+    max-height: 100%;
+    box-shadow: var(--shadow-md);
+  }
+
+  li img {
+    width: auto;
+    height: auto;
+  }
+
+  li .sheet {
+    height: 100%;
+    background: var(--color-surface);
+  }
+
+  .name {
+    overflow: hidden;
+    padding-right: calc(var(--control-size) + var(--space-2));
+    font-weight: var(--weight-medium);
+    line-height: var(--control-size);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .note {
+    display: grid;
+    grid-column: 1 / -1;
+    gap: var(--space-4);
+    justify-items: center;
+    padding: var(--space-7) var(--space-5);
     color: var(--color-ink-muted);
+    text-align: center;
   }
 }

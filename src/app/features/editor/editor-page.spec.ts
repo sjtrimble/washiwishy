@@ -1,8 +1,12 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import Konva from 'konva';
 
 import { ImageItem } from '../../core/models/board';
 import { AssetLibrary } from '../../core/services/asset-library';
+import { BoardRepository } from '../../core/services/board-repository';
+import { MemoryBoardRepository } from '../../core/services/memory-board-repository';
+import { newBoard } from '../../core/services/new-board';
 import { Toaster } from '../../core/services/toaster';
 import { EditorPage } from './editor-page';
 import { centerOf } from './items';
@@ -18,6 +22,8 @@ describe('EditorPage', () => {
     vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1, close: vi.fn() }));
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
+        { provide: BoardRepository, useValue: new MemoryBoardRepository() },
         { provide: AssetLibrary, useValue: { save, screenCopy: async () => new Blob() } },
         {
           provide: PictureReader,
@@ -33,6 +39,7 @@ describe('EditorPage', () => {
 
   async function setup() {
     const fixture = TestBed.createComponent(EditorPage);
+    fixture.componentRef.setInput('board', newBoard('Trip', 'landscape'));
     document.body.append(fixture.nativeElement);
     await fixture.whenStable();
     const element: HTMLElement = fixture.nativeElement;

@@ -6,6 +6,7 @@ let nextId = 0;
 
 /**
  * Modal built on the native dialog element, which handles focus trapping and Escape.
+ * The first text field gets the focus, if there is one.
  * Put footer buttons in an element with the dialogActions attribute.
  */
 @Component({
@@ -26,6 +27,10 @@ export class Dialog {
       const element = this.dialog().nativeElement;
       if (this.open() && !element.open) {
         element.showModal();
+        // The browser starts at the close button. In a form, typing can start right away.
+        const field = element.querySelector<HTMLInputElement>('input[type=text]');
+        field?.focus();
+        field?.select();
       } else if (!this.open() && element.open) {
         element.close();
       }

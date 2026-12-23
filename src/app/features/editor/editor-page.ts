@@ -1,9 +1,12 @@
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, inject, input, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
+import { Board } from '../../core/models/board';
 import { Toaster } from '../../core/services/toaster';
 import { AddPictures } from './add-pictures';
 import { BackgroundPicker } from './background-picker';
 import { BoardCanvas } from './board-canvas';
+import { BoardSaver } from './board-saver';
 import { BoardView } from './board-view';
 import { ClearScraps } from './clear-scraps';
 import { CutBar } from './cut-bar';
@@ -15,15 +18,13 @@ import { HistoryControls } from './history-controls';
 import { LayerMenu } from './layer-menu';
 import { isWebPicture, pictureMessages } from './picture-files';
 import { PictureImporter } from './picture-importer';
+import { SaveStatus } from './save-status';
 import { isTextEntry, shortcutFor } from './shortcuts';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { TapeTray } from './tape-tray';
 import { ZoomControls } from './zoom-controls';
 
-/**
- * Shows one sample board for every id until PLAN.md Step 9 adds saved boards.
- * Also takes dropped and pasted pictures, and keyboard shortcuts.
- */
+/** The editor for one board. Also takes dropped and pasted pictures, and keyboard shortcuts. */
 @Component({
   selector: 'app-editor-page',
   imports: [
@@ -35,11 +36,13 @@ import { ZoomControls } from './zoom-controls';
     CutTools,
     HistoryControls,
     LayerMenu,
+    RouterLink,
+    SaveStatus,
     ShortcutsDialog,
     TapeTray,
     ZoomControls,
   ],
-  providers: [EditorStore, BoardCanvas, PictureImporter],
+  providers: [EditorStore, BoardCanvas, BoardSaver, PictureImporter],
   templateUrl: './editor-page.html',
   host: {
     '(window:dragenter)': 'dragEnter($event)',
@@ -47,12 +50,17 @@ import { ZoomControls } from './zoom-controls';
     '(window:dragover)': 'dragOver($event)',
     '(window:drop)': 'drop($event)',
     '(window:paste)': 'paste($event)',
+    '(window:beforeunload)': 'warnUnsaved($event)',
     '(window:keydown)': 'pressKey($event)',
   },
 })
-export class EditorPage {
+export class EditorPage implements OnInit {
+  /** As it was saved. The store owns it from then on. */
+  readonly board = input.required<Board>();
+
   protected readonly store = inject(EditorStore);
   protected readonly canvas = inject(BoardCanvas);
+  private readonly saver = inject(BoardSaver);
   private readonly importer = inject(PictureImporter);
   private readonly toaster = inject(Toaster);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -63,6 +71,22 @@ export class EditorPage {
   private lastEntered: EventTarget | null = null;
   /** Holding an arrow or layer key is one undo step, however far it goes. */
   private held: Gesture = Symbol();
+
+  ngOnInit(): void {
+    this.store.open(this.board());
+    this.saver.start();
+  }
+
+  /** Saves everything now. False when that fails. */
+  save(): Promise<boolean> {
+    return this.saver.flush();
+  }
+
+  protected warnUnsaved(event: Event): void {
+    if (this.saver.hasUnsaved()) {
+      event.preventDefault();
+    }
+  }
 
   protected dragEnter(event: DragEvent): void {
     this.lastEntered = event.target;

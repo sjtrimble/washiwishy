@@ -1,0 +1,12 @@
+@switch (saver.status()) {
+  @case ('saving') {
+    <p>Saving</p>
+  }
+  @case ('saved') {
+    <p>Saved</p>
+  }
+  @case ('failed') {
+    <p class="failed">Not saved</p>
+    <button appButton type="button" (click)="saver.retry()">Try again</button>
+  }
+}

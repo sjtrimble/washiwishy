@@ -1,6 +1,7 @@
 /** Pure math and list changes for the things on a board. All positions are in board units. */
 
 import { BaseItem, BoardItem, MultiPolygon } from '../../core/models/board';
+import { newId } from '../../core/services/new-id';
 import { regionBounds } from './regions';
 import { Point, Rect, Size, clamp } from './viewport';
 
@@ -20,12 +21,6 @@ const MAX_FAN = 480;
 const DUPLICATE_OFFSET = 24;
 /** Shorter moves are only rounding, such as when pushing against the board edge. */
 const MIN_MOVE = 1e-6;
-
-export function newId(): string {
-  // crypto.randomUUID is missing on plain http, such as a phone opening the dev server.
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 export function rotated({ x, y }: Point, degrees: number): Point {
   const radians = (degrees * Math.PI) / 180;

@@ -2,11 +2,13 @@
 // Add a line here for every new stylesheet in this folder.
 @use 'add-pictures';
 @use 'background-picker';
+@use 'board-dialogs';
 @use 'board-view';
 @use 'clear-scraps';
 @use 'cut-bar';
 @use 'header';
 @use 'layer-menu';
+@use 'save-status';
 @use 'shortcuts-dialog';
 @use 'tape-tray';
 @use 'zoom-controls';

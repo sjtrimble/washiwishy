@@ -39,8 +39,14 @@ app-editor-page {
     border-left: 1px solid var(--color-line);
   }
 
-  > aside > h1 {
+  > aside > header {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  > aside h1 {
     font-size: var(--text-lg);
+    overflow-wrap: anywhere;
   }
 
   @media (max-width: 45rem) {

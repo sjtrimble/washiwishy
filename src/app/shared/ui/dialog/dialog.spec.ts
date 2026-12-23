@@ -46,6 +46,19 @@ describe('Dialog', () => {
     expect(element.open).toBe(false);
   });
 
+  it('starts in the first text field, with its text selected', async () => {
+    const { fixture, element, open } = await setup();
+    document.body.append(fixture.nativeElement);
+    const field = document.createElement('input');
+    field.type = 'text';
+    field.value = 'Trip';
+    element.append(field);
+    open.set(true);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(field);
+    expect(field.selectionEnd).toBe(4);
+  });
+
   it('closes from the close button', async () => {
     const { fixture, element, open } = await setup();
     open.set(true);

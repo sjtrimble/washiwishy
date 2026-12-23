@@ -1,4 +1,5 @@
 import { BoardItem, MultiPolygon } from '../../core/models/board';
+import { newId } from '../../core/services/new-id';
 import {
   centerOf,
   cornersOf,
@@ -7,7 +8,6 @@ import {
   freeSpot,
   idsTouching,
   moveItems,
-  newId,
   pictureSize,
   placeItems,
   rectBetween,

@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { devRoutes } from './dev.routes';
+import type { BoardPage } from './features/editor/board-page';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'boards' },
@@ -12,7 +13,8 @@ export const routes: Routes = [
   {
     path: 'boards/:id',
     title: 'Board | washiwishy',
-    loadComponent: () => import('./features/editor/editor-page').then((m) => m.EditorPage),
+    loadComponent: () => import('./features/editor/board-page').then((m) => m.BoardPage),
+    canDeactivate: [(page: BoardPage) => page.leave()],
   },
   ...devRoutes,
   {
