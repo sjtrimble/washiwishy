@@ -166,8 +166,9 @@ export class BoardCanvas {
       () => {
         // With tape or a cutting tool in hand, every press on the board goes to the stage.
         const cutting = this.store.cutTarget() !== null;
-        // Read so that changing tools also drops the line.
+        // Read so that changing the tool or shape also drops the line.
         this.store.cutter();
+        this.store.cropShape();
         const free = this.store.tape() === null && !cutting;
         this.itemGroup.listening(free);
         this.transformer.listening(free);
@@ -358,11 +359,12 @@ export class BoardCanvas {
   }
 
   /**
-   * Cuts along the line, or crops to the rectangle, drawn until the pointer is released. A click
+   * Cuts along the line, or crops to the shape, drawn until the pointer is released. A click
    * does nothing.
    */
   private startCut(target: ImageItem, down: PointerEvent, container: HTMLElement): AbortController {
     const cropping = this.store.cutter() === 'crop';
+    const shape = this.store.cropShape();
     const start = this.pointAt(down, container);
     const line = [start];
     let travel = 0;
@@ -376,7 +378,7 @@ export class BoardCanvas {
           travel,
           Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY),
         );
-        const outline = cropping ? cropOutline(target, start, line[line.length - 1]) : line;
+        const outline = cropping ? cropOutline(target, start, line[line.length - 1], shape) : line;
         const points = outline.flatMap(({ x, y }) => [x, y]);
         this.cutEdge.points(points);
         this.cutLine.points(points);

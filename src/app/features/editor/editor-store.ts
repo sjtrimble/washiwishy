@@ -1,7 +1,7 @@
 import { Injectable, computed, signal } from '@angular/core';
 
 import { Background, Board, BoardItem, ImageItem, TapeItem } from '../../core/models/board';
-import { cropBetween } from './crop';
+import { CropShape, cropBetween } from './crop';
 import {
   Cutter,
   canHaveBorder,
@@ -46,6 +46,8 @@ export class EditorStore {
   private readonly selectedIds = signal<readonly string[]>([]);
   private readonly tapeInHand = signal<string | null>(null);
   private readonly cutterInHand = signal<Cutter | null>(null);
+  /** Stays as it is after a crop, for the next one. */
+  private readonly shapeToCrop = signal<CropShape>('rectangle');
   /** The two parts of the latest cut, until something else is selected. */
   private readonly lastCut = signal<{ cutoutId: string; scrapId: string } | null>(null);
   private readonly placeholderState = signal<readonly Placeholder[]>([]);
@@ -69,6 +71,7 @@ export class EditorStore {
   });
   /** The tool in use for cutting. null means none. */
   readonly cutter = computed(() => (this.cuttable() ? this.cutterInHand() : null));
+  readonly cropShape = this.shapeToCrop.asReadonly();
   /** The picture being cut. null means no cutting tool is in use. */
   readonly cutTarget = computed(() => (this.cutter() ? this.cuttable() : null));
   /** The scrap that can be deleted or cut further, right after a cut. */
@@ -142,13 +145,17 @@ export class EditorStore {
     return null;
   }
 
-  /** Trims the picture to a rectangle and puts the tool away. Says why if it cannot. */
+  pickCropShape(shape: CropShape): void {
+    this.shapeToCrop.set(shape);
+  }
+
+  /** Trims the picture to the picked shape and puts the tool away. Says why if it cannot. */
   cropBetween(from: Point, to: Point): CutProblem | null {
     const target = this.cutTarget();
     if (!target) {
       return null;
     }
-    const { cropped, problem } = cropBetween(target, from, to, this.view().scale);
+    const { cropped, problem } = cropBetween(target, from, to, this.cropShape(), this.view().scale);
     if (problem) {
       return problem;
     }

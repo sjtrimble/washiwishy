@@ -512,6 +512,30 @@ describe('EditorPage', () => {
         expect(store.board()).toBe(before);
       });
 
+      it('crops to a circle, and remembers the shape', async () => {
+        const { button, fixture, store, press, draw, release } = await setupLasso();
+        expect(button('Circle')).toBeNull();
+        await press('c');
+        expect(button('Rectangle').getAttribute('aria-pressed')).toBe('true');
+        button('Circle').click();
+        await fixture.whenStable();
+        expect(button('Circle').getAttribute('aria-pressed')).toBe('true');
+        draw(30);
+        window.dispatchEvent(pointer('pointermove', 5000, 5000));
+        await press('Escape');
+        expect(store.cutter()).toBe('crop');
+        draw(30);
+        await release();
+        // The last point of the drawn square is straight below the first.
+        const [cropped] = store.board().items as ImageItem[];
+        expect(cropped.region![0][0].length).toBeGreaterThan(50);
+        expect(button('Circle')).toBeNull();
+        await press('c');
+        expect(button('Circle').getAttribute('aria-pressed')).toBe('true');
+        store.undo();
+        expect((store.board().items[0] as ImageItem).region).toBeNull();
+      });
+
       it('counts the scraps and clears them', async () => {
         const { element, fixture, store, press, draw, release } = await setupLasso();
         await press('l');
