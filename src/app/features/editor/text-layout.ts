@@ -1,6 +1,8 @@
 /** Pure layout for words. Widths and heights are shares of the font size, so any size wraps alike. */
 
-import { LINE_HEIGHT } from './text-styles';
+import { TextItem } from '../../core/models/board';
+import { rotated } from './items';
+import { LINE_HEIGHT, TEXT_PADDING } from './text-styles';
 
 /** How wide a piece of text is, as a share of the font size. */
 export type WidthOf = (text: string) => number;
@@ -40,10 +42,39 @@ export function wrapText(text: string, maxWidth: number, widthOf: WidthOf): stri
 
 /** Height of wrapped text in board units. Empty text is one line high. */
 export function textHeight(
-  { text, width, fontSize }: { text: string; width: number; fontSize: number },
+  item: Pick<TextItem, 'text' | 'width' | 'fontSize' | 'backgroundColor'>,
   widthOf: WidthOf,
 ): number {
-  return wrapText(text, width / fontSize, widthOf).length * LINE_HEIGHT * fontSize;
+  return linesOf(item, widthOf).length * LINE_HEIGHT * item.fontSize + 2 * paddingOf(item);
+}
+
+export function linesOf(
+  item: Pick<TextItem, 'text' | 'width' | 'fontSize' | 'backgroundColor'>,
+  widthOf: WidthOf,
+): string[] {
+  return wrapText(item.text, (item.width - 2 * paddingOf(item)) / item.fontSize, widthOf);
+}
+
+/** In board units. Only words with a background need it. */
+export function paddingOf({
+  fontSize,
+  backgroundColor,
+}: Pick<TextItem, 'fontSize' | 'backgroundColor'>): number {
+  return backgroundColor ? TEXT_PADDING * fontSize : 0;
+}
+
+/** Changes the background, growing or shrinking the box so that no letter moves. */
+export function withBackground(item: TextItem, backgroundColor: string | undefined): TextItem {
+  const changed = { ...item, backgroundColor };
+  const growth = paddingOf(changed) - paddingOf(item);
+  const shift = rotated({ x: -growth, y: -growth }, item.rotation);
+  return {
+    ...changed,
+    x: item.x + shift.x,
+    y: item.y + shift.y,
+    width: item.width + 2 * growth,
+    height: item.height + 2 * growth,
+  };
 }
 
 /** Keeps accents and joined emoji together with their letter. */

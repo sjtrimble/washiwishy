@@ -33,6 +33,7 @@ import {
 } from './items';
 import { CutProblem, cutWithLasso } from './lasso';
 import { LayerMove, canReorder, reorder } from './layers';
+import { withBackground } from './text-layout';
 import { withFittingHeight } from './text-painter';
 import { NEW_TEXT_SIZE, NEW_TEXT_WIDTH, PLAIN_FONTS, TEXT_COLORS } from './text-styles';
 import {
@@ -331,11 +332,20 @@ export class EditorStore {
     this.select([id]);
   }
 
-  /** Changes the words being edited, or else all selected words. */
+  /** Pass undefined for no background. */
+  setTextBackground(color: string | undefined): void {
+    this.changeWords((item) => withBackground(item, color));
+  }
+
   styleText(style: Partial<Pick<TextItem, 'font' | 'color'>>): void {
+    this.changeWords((item) => ({ ...item, ...style }));
+  }
+
+  /** Changes the words being edited, or else all selected words. */
+  private changeWords(change: (item: TextItem) => TextItem): void {
     const draft = this.draft();
     if (draft) {
-      this.draft.set({ ...draft, item: withFittingHeight({ ...draft.item, ...style }) });
+      this.draft.set({ ...draft, item: withFittingHeight(change(draft.item)) });
       return;
     }
     const ids = this.selection();
@@ -344,7 +354,7 @@ export class EditorStore {
         if (item.kind !== 'text' || !ids.includes(item.id)) {
           return item;
         }
-        const styled = withFittingHeight({ ...item, ...style });
+        const styled = withFittingHeight(change(item));
         return sameWords(item, styled) ? item : keepCenterOnBoard(styled, board);
       }),
     );
@@ -508,7 +518,13 @@ export class EditorStore {
 }
 
 function sameWords(a: BoardItem, b: TextItem): boolean {
-  return a.kind === 'text' && a.text === b.text && a.font === b.font && a.color === b.color;
+  return (
+    a.kind === 'text' &&
+    a.text === b.text &&
+    a.font === b.font &&
+    a.color === b.color &&
+    a.backgroundColor === b.backgroundColor
+  );
 }
 
 function sameBackground(a: Background, b: Background): boolean {

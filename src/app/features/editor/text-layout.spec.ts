@@ -1,4 +1,6 @@
-import { charactersOf, textHeight, wrapText } from './text-layout';
+import { TextItem } from '../../core/models/board';
+import { centerOf } from './items';
+import { charactersOf, linesOf, textHeight, withBackground, wrapText } from './text-layout';
 import { LINE_HEIGHT } from './text-styles';
 
 /** Every character is as wide as the font is high. */
@@ -40,5 +42,42 @@ describe('textHeight', () => {
       2 * LINE_HEIGHT * 30,
     );
     expect(textHeight({ ...item, width: 130 }, widthOf)).toBeCloseTo(LINE_HEIGHT * 10);
+  });
+});
+
+describe('withBackground', () => {
+  const item: TextItem = {
+    kind: 'text',
+    id: 'a',
+    text: 'one two three',
+    style: 'plain',
+    font: 'fredoka',
+    color: '#000000',
+    fontSize: 10,
+    seed: 1,
+    x: 100,
+    y: 50,
+    width: 70,
+    height: 2 * LINE_HEIGHT * 10,
+    rotation: 30,
+  };
+
+  it('adds room around the words without moving or rewrapping them', () => {
+    const filled = withBackground(item, '#ffffff');
+    expect(filled.width).toBeCloseTo(76);
+    expect(filled.height).toBeCloseTo(textHeight(filled, widthOf));
+    expect(linesOf(filled, widthOf)).toEqual(linesOf(item, widthOf));
+    expect(centerOf(filled).x).toBeCloseTo(centerOf(item).x);
+    expect(centerOf(filled).y).toBeCloseTo(centerOf(item).y);
+  });
+
+  it('keeps the box when the color changes, and gives the room back without one', () => {
+    const filled = withBackground(item, '#ffffff');
+    expect(withBackground(filled, '#000000')).toEqual({ ...filled, backgroundColor: '#000000' });
+    const cleared = withBackground(filled, undefined);
+    expect(cleared.backgroundColor).toBeUndefined();
+    expect(cleared.x).toBeCloseTo(item.x);
+    expect(cleared.y).toBeCloseTo(item.y);
+    expect(cleared.width).toBeCloseTo(item.width);
   });
 });

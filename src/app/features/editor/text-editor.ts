@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 
 import { EditorStore } from './editor-store';
+import { paddingOf } from './text-layout';
 import { LINE_HEIGHT, MAX_TEXT_LENGTH, findFont, fontFamily } from './text-styles';
 
 /** Clicks here belong to the words being edited. */
@@ -23,6 +24,7 @@ export class TextEditor {
   protected readonly store = inject(EditorStore);
   protected readonly maxLength = MAX_TEXT_LENGTH;
   protected readonly lineHeight = LINE_HEIGHT;
+  protected readonly paddingOf = paddingOf;
   private readonly field = viewChild.required<ElementRef<HTMLTextAreaElement>>('field');
 
   protected readonly font = computed(() => {

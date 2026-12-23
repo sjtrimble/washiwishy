@@ -125,6 +125,23 @@ describe('EditorStore', () => {
       expect(store.board()).toBe(before);
     });
 
+    it('adds and removes a background as one step each, also while editing', () => {
+      const plain = write('Hi');
+      const before = store.board();
+      store.setTextBackground('#ffffff');
+      expect(store.board().items[0]).toMatchObject({ backgroundColor: '#ffffff' });
+      store.setTextBackground(undefined);
+      expect((store.board().items[0] as TextItem).backgroundColor).toBeUndefined();
+      store.undo();
+      store.undo();
+      expect(store.board()).toBe(before);
+
+      store.editText(plain.id);
+      store.setTextBackground('#fbe9a9');
+      store.finishText();
+      expect(store.board().items[0]).toMatchObject({ text: 'Hi', backgroundColor: '#fbe9a9' });
+    });
+
     it('keeps words and their seed in a duplicate, and never cuts them', () => {
       const { text, seed } = write('Hi');
       store.duplicateSelected();

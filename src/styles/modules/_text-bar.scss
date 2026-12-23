@@ -31,6 +31,11 @@ app-text-bar {
     gap: var(--space-2);
   }
 
+  .name {
+    color: var(--color-ink-muted);
+    font-size: var(--text-sm);
+  }
+
   button {
     border: 0;
     border-radius: var(--radius-md);
@@ -65,5 +70,19 @@ app-text-bar {
         0 0 0 2px var(--color-surface),
         0 0 0 4px var(--color-accent);
     }
+  }
+
+  .backgrounds button {
+    border-radius: var(--radius-sm);
+  }
+
+  // Crossed out, like an empty swatch.
+  .colors .none {
+    background: linear-gradient(
+      to top right,
+      transparent calc(50% - 1px),
+      var(--color-danger) calc(50% - 1px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    );
   }
 }

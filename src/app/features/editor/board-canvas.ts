@@ -24,7 +24,7 @@ import { regionBounds } from './regions';
 import { TAPE_DESIGNS, TAPE_WIDTH, findTape } from './tape-designs';
 import { stripBetween, tornOutline } from './tape-strips';
 import { TextFonts } from './text-fonts';
-import { textHeight } from './text-layout';
+import { paddingOf, textHeight } from './text-layout';
 import { paintText, rulerFor } from './text-painter';
 import { Point, Size, toBoardPoint } from './viewport';
 
@@ -144,7 +144,8 @@ export class BoardCanvas {
       const words = this.loneText();
       if (words && this.isSideHandle()) {
         // Room for about one letter.
-        const narrowest = words.getAttr('item').fontSize * this.store.view().scale;
+        const item: TextItem = words.getAttr('item');
+        const narrowest = (item.fontSize + 2 * paddingOf(item)) * this.store.view().scale;
         return to.width < narrowest && to.width < from.width ? from : to;
       }
       const tooSmall = this.isLoneTape()
@@ -739,7 +740,7 @@ export class BoardCanvas {
           name: 'text',
           // Reads the width from the shape, which changes while a side is dragged.
           sceneFunc: ({ _context }, shape) =>
-            paintText(_context, { ...shape.getAttr('item'), width: shape.width() }),
+            paintText(_context, { ...shape.getAttr('item'), ...shape.size() }),
           // The whole box, because thin letters are hard to press.
           hitFunc: (context, shape) => {
             context.beginPath();

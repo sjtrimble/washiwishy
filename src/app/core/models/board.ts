@@ -56,6 +56,8 @@ export interface TextItem extends BaseItem {
   /** A font in the registry, text-styles.ts. */
   font: string;
   color: string;
+  /** Fills the box behind the words. Left out when there is none. */
+  backgroundColor?: string;
   /** Board units. The width decides where lines break, and the height follows from both. */
   fontSize: number;
   /** Picks the random look of a magazine cutout. */

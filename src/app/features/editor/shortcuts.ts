@@ -165,7 +165,7 @@ export const SHORTCUT_GROUPS: readonly { heading: string; shortcuts: readonly Sh
       },
       { label: 'Lasso the selected picture', combos: [['L']] },
       { label: 'Crop the selected picture', combos: [['C']] },
-      { label: 'Add words', combos: [['T']] },
+      { label: 'Add text', combos: [['T']] },
       { label: 'Copy', combos: [['Mod', 'C']] },
       { label: 'Cut', combos: [['Mod', 'X']] },
       { label: 'Paste', combos: [['Mod', 'V']] },

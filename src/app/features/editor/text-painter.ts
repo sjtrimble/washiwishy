@@ -1,7 +1,7 @@
 /** Measures and draws words on any canvas. Knows nothing about Konva or editing. */
 
 import { TextItem } from '../../core/models/board';
-import { WidthOf, textHeight, wrapText } from './text-layout';
+import { WidthOf, linesOf, paddingOf, textHeight } from './text-layout';
 import { LINE_HEIGHT, findFont, fontFamily } from './text-styles';
 
 /** Large, so that rounding does not matter. */
@@ -26,19 +26,21 @@ export function withFittingHeight(item: TextItem): TextItem {
   return { ...item, height: textHeight(item, rulerFor(item.font)) };
 }
 
-/** Draws centered lines in a box at (0, 0), where a browser would put them. */
-export function paintText(
-  context: CanvasRenderingContext2D,
-  { text, font, color, fontSize, width }: TextItem,
-): void {
+/** Draws the background and centered lines in a box at (0, 0), where a browser would put them. */
+export function paintText(context: CanvasRenderingContext2D, item: TextItem): void {
+  const { font, color, backgroundColor, fontSize, width, height } = item;
+  if (backgroundColor) {
+    context.fillStyle = backgroundColor;
+    context.fillRect(0, 0, width, height);
+  }
   context.font = canvasFont(font, fontSize);
   context.fillStyle = color;
   context.textAlign = 'center';
   context.textBaseline = 'alphabetic';
   const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } =
     context.measureText('x');
-  const baseline = (LINE_HEIGHT * fontSize + ascent - descent) / 2;
-  wrapText(text, width / fontSize, rulerFor(font)).forEach((line, i) =>
+  const baseline = paddingOf(item) + (LINE_HEIGHT * fontSize + ascent - descent) / 2;
+  linesOf(item, rulerFor(font)).forEach((line, i) =>
     context.fillText(line, width / 2, baseline + i * LINE_HEIGHT * fontSize),
   );
 }

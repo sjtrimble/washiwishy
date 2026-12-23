@@ -55,10 +55,22 @@ export const TEXT_COLORS: readonly { name: string; value: string }[] = [
   { name: 'Green', value: '#2f7a4d' },
 ];
 
+/** Behind the words. Having none is the default. */
+export const TEXT_BACKGROUNDS: readonly { name: string; value: string }[] = [
+  { name: 'White', value: '#ffffff' },
+  { name: 'Butter', value: '#fbe9a9' },
+  { name: 'Blush', value: '#f8d9dc' },
+  { name: 'Sky', value: '#cbe2f3' },
+  { name: 'Violet', value: '#6a4dbd' },
+  { name: 'Ink', value: '#3a332c' },
+];
+
 /** Most characters in one piece of plain text. */
 export const MAX_TEXT_LENGTH = 200;
 /** Distance between lines, as a share of the font size. */
 export const LINE_HEIGHT = 1.2;
+/** Room between the words and the edge of their background, as a share of the font size. */
+export const TEXT_PADDING = 0.3;
 /** Board units. */
 export const NEW_TEXT_WIDTH = 480;
 export const NEW_TEXT_SIZE = 64;
