@@ -24,8 +24,8 @@ import { regionBounds } from './regions';
 import { TAPE_DESIGNS, TAPE_WIDTH, findTape } from './tape-designs';
 import { stripBetween, tornOutline } from './tape-strips';
 import { TextFonts } from './text-fonts';
-import { paddingOf, textHeight } from './text-layout';
-import { paintText, rulerFor } from './text-painter';
+import { paddingOf } from './text-layout';
+import { paintText, withFittingHeight } from './text-painter';
 import { Point, Size, toBoardPoint } from './viewport';
 
 const PLACEHOLDER_SIDE = 200;
@@ -356,7 +356,7 @@ export class BoardCanvas {
       if (words && this.isSideHandle()) {
         const item: TextItem = words.getAttr('item');
         const width = words.width() * words.scaleX();
-        const height = textHeight({ ...item, width }, rulerFor(item.font));
+        const { height } = withFittingHeight({ ...item, width });
         words.setAttrs({ width, height, scaleX: 1, scaleY: 1 });
       }
     });
@@ -523,7 +523,8 @@ export class BoardCanvas {
   }
 
   private drawItems(): void {
-    const { items: boardItems, width, height } = this.store.board();
+    const { width, height } = this.store.board();
+    const boardItems = this.itemsToDraw();
     const strip = this.strip();
     const leftBehind = this.leftBehind();
     const items = [
@@ -732,6 +733,18 @@ export class BoardCanvas {
     });
   }
 
+  /** Magazine cutouts show each letter while it is typed. Other words are in the text box then. */
+  private itemsToDraw(): readonly BoardItem[] {
+    const { items } = this.store.board();
+    const edited = this.store.editedText();
+    if (edited?.style !== 'magazine' || this.exporting) {
+      return items;
+    }
+    return items.some(({ id }) => id === edited.id)
+      ? items.map((item) => (item.id === edited.id ? edited : item))
+      : [...items, edited];
+  }
+
   private drawText(item: TextItem): void {
     const node = this.nodeFor(
       item,
@@ -752,12 +765,17 @@ export class BoardCanvas {
           fill: 'black',
         }),
     );
-    // While words are edited, the text box shows them instead.
-    const edited = this.store.editedText()?.id === item.id && !this.exporting;
+    const inTextBox =
+      this.store.editedText()?.id === item.id && item.style !== 'magazine' && !this.exporting;
     node.setAttrs({
       item,
       opacity: this.opacityOf(item),
-      visible: this.fonts.ready() && !edited,
+      visible: this.fonts.ready() && !inTextBox,
+      shadowEnabled: item.style !== 'plain',
+      shadowColor: this.shadowColor,
+      shadowOpacity: 0.3,
+      shadowBlur: 6,
+      shadowOffsetY: 2,
     });
     this.placeNode(node, item);
   }

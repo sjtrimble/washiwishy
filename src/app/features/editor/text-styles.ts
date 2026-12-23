@@ -1,4 +1,6 @@
-/** Fonts and colors for words. The colors are board content, not interface colors. */
+/** Styles, fonts and colors for words. The colors are board content, not interface colors. */
+
+import { TextStyle } from '../../core/models/board';
 
 export interface TextFont {
   id: string;
@@ -65,15 +67,72 @@ export const TEXT_BACKGROUNDS: readonly { name: string; value: string }[] = [
   { name: 'Ink', value: '#3a332c' },
 ];
 
-/** Most characters in one piece of plain text. */
-export const MAX_TEXT_LENGTH = 200;
+/** Papers for notes. */
+export const NOTE_PAPERS: readonly { name: string; value: string }[] = [
+  { name: 'White', value: '#ffffff' },
+  { name: 'Butter yellow', value: '#fdeea3' },
+  { name: 'Pink', value: '#fbd0dc' },
+  { name: 'Baby blue', value: '#cfe6f7' },
+];
+export const NOTE_FONT = 'caveat';
+export const NOTE_INK = '#3a332c';
+/** Degrees that a new note leans, to either side. */
+export const NOTE_TILT = 2;
+
+/** Paper and ink for each letter of a magazine cutout. All pairs are easy to read. */
+export const MAGAZINE_PAPERS: readonly { paper: string; ink: string }[] = [
+  { paper: '#ffffff', ink: '#26221e' },
+  { paper: '#f3ead7', ink: '#26221e' },
+  { paper: '#fbe28a', ink: '#26221e' },
+  { paper: '#f8d0d9', ink: '#8f1f45' },
+  { paper: '#cbe2f3', ink: '#1f3f70' },
+  { paper: '#dcc29a', ink: '#26221e' },
+  { paper: '#2b2826', ink: '#ffffff' },
+  { paper: '#b52a55', ink: '#ffffff' },
+  { paper: '#6a4dbd', ink: '#ffffff' },
+];
+
+interface StyleDetails {
+  name: string;
+  /** Most characters. */
+  maxLength: number;
+  /** What new words, and words that switch to this style, start with. */
+  color: string;
+  /** Size of new words, in board units. */
+  width: number;
+  fontSize: number;
+}
+
+export const TEXT_STYLES: Readonly<Record<TextStyle, StyleDetails>> = {
+  note: { name: 'Note', maxLength: 200, color: NOTE_PAPERS[1].value, width: 360, fontSize: 56 },
+  plain: {
+    name: 'Plain text',
+    maxLength: 200,
+    color: TEXT_COLORS[0].value,
+    width: 480,
+    fontSize: 64,
+  },
+  magazine: {
+    name: 'Magazine cutout',
+    maxLength: 40,
+    color: TEXT_COLORS[0].value,
+    // Wide enough for most words, whatever fonts their letters get.
+    width: 800,
+    fontSize: 64,
+  },
+};
+
+/** In the order they are offered. */
+export const STYLE_CHOICES = (['note', 'plain', 'magazine'] as const).map((id) => ({
+  id,
+  name: TEXT_STYLES[id].name,
+}));
 /** Distance between lines, as a share of the font size. */
 export const LINE_HEIGHT = 1.2;
 /** Room between the words and the edge of their background, as a share of the font size. */
 export const TEXT_PADDING = 0.3;
-/** Board units. */
-export const NEW_TEXT_WIDTH = 480;
-export const NEW_TEXT_SIZE = 64;
+/** The same for the paper of a note. */
+export const NOTE_PADDING = 0.55;
 
 export function findFont(id: string): TextFont {
   return TEXT_FONTS.find((font) => font.id === id) ?? TEXT_FONTS[0];

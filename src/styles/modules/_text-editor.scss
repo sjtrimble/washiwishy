@@ -1,4 +1,24 @@
-app-text-editor textarea {
+app-text-editor .typing {
+  position: absolute;
+  width: min(18rem, 100%);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: center;
+  resize: none;
+  transform: translateX(-50%);
+  user-select: text;
+
+  &.above {
+    transform: translate(-50%, -100%);
+  }
+}
+
+app-text-editor .over {
   position: absolute;
   top: 0;
   left: 0;
@@ -18,6 +38,11 @@ app-text-editor textarea {
   resize: none;
   transform-origin: 0 0;
   user-select: text;
+
+  // As soft as the shadow of the note on the board.
+  &.note {
+    box-shadow: var(--shadow-md);
+  }
 
   &::placeholder {
     color: inherit;

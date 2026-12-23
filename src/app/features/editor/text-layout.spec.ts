@@ -36,7 +36,7 @@ describe('wrapText', () => {
 
 describe('textHeight', () => {
   it('grows with the lines, and with everything else when scaled', () => {
-    const item = { text: 'one two three', width: 70, fontSize: 10 };
+    const item = { text: 'one two three', style: 'plain', width: 70, fontSize: 10 } as const;
     expect(textHeight(item, widthOf)).toBeCloseTo(2 * LINE_HEIGHT * 10);
     expect(textHeight({ ...item, width: 210, fontSize: 30 }, widthOf)).toBeCloseTo(
       2 * LINE_HEIGHT * 30,

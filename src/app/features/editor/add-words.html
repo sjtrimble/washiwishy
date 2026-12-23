@@ -1,1 +1,17 @@
-<button appButton type="button" title="Add text (T)" (click)="add()">Add text</button>
+<button
+  appButton
+  type="button"
+  title="Add text (T)"
+  aria-haspopup="menu"
+  [attr.aria-expanded]="menuAt() !== null"
+  (click)="choose()"
+>
+  Add text
+</button>
+@if (menuAt(); as at) {
+  <app-menu label="Text style" [at]="at" (closed)="menuAt.set(null)">
+    @for (style of styles; track style.id) {
+      <button appMenuItem type="button" (click)="add(style.id)">{{ style.name }}</button>
+    }
+  </app-menu>
+}

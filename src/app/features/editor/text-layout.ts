@@ -2,7 +2,7 @@
 
 import { TextItem } from '../../core/models/board';
 import { rotated } from './items';
-import { LINE_HEIGHT, TEXT_PADDING } from './text-styles';
+import { LINE_HEIGHT, NOTE_FONT, NOTE_INK, NOTE_PADDING, TEXT_PADDING } from './text-styles';
 
 /** How wide a piece of text is, as a share of the font size. */
 export type WidthOf = (text: string) => number;
@@ -40,30 +40,47 @@ export function wrapText(text: string, maxWidth: number, widthOf: WidthOf): stri
   });
 }
 
+/** What decides how words fill their box. */
+type Box = Pick<TextItem, 'text' | 'style' | 'width' | 'fontSize' | 'backgroundColor'>;
+
+/** The font and colors that show for notes and plain text. */
+export function lookOf({
+  style,
+  font,
+  color,
+  backgroundColor,
+}: Pick<TextItem, 'style' | 'font' | 'color' | 'backgroundColor'>): {
+  fontId: string;
+  ink: string;
+  paper: string | undefined;
+} {
+  return style === 'note'
+    ? { fontId: NOTE_FONT, ink: NOTE_INK, paper: color }
+    : { fontId: font, ink: color, paper: backgroundColor };
+}
+
 /** Height of wrapped text in board units. Empty text is one line high. */
-export function textHeight(
-  item: Pick<TextItem, 'text' | 'width' | 'fontSize' | 'backgroundColor'>,
-  widthOf: WidthOf,
-): number {
+export function textHeight(item: Box, widthOf: WidthOf): number {
   return linesOf(item, widthOf).length * LINE_HEIGHT * item.fontSize + 2 * paddingOf(item);
 }
 
-export function linesOf(
-  item: Pick<TextItem, 'text' | 'width' | 'fontSize' | 'backgroundColor'>,
-  widthOf: WidthOf,
-): string[] {
+export function linesOf(item: Box, widthOf: WidthOf): string[] {
   return wrapText(item.text, (item.width - 2 * paddingOf(item)) / item.fontSize, widthOf);
 }
 
-/** In board units. Only words with a background need it. */
+/** In board units. Only words with paper or a background behind them need it. */
 export function paddingOf({
+  style,
   fontSize,
   backgroundColor,
-}: Pick<TextItem, 'fontSize' | 'backgroundColor'>): number {
+}: Pick<TextItem, 'style' | 'fontSize' | 'backgroundColor'>): number {
+  if (style === 'note') {
+    return NOTE_PADDING * fontSize;
+  }
   return backgroundColor ? TEXT_PADDING * fontSize : 0;
 }
 
-/** Changes the background, growing or shrinking the box so that no letter moves. */
+/** Changes the background of plain text, growing or shrinking the box so that no letter moves. */
 export function withBackground(item: TextItem, backgroundColor: string | undefined): TextItem {
   const changed = { ...item, backgroundColor };
   const growth = paddingOf(changed) - paddingOf(item);

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { BoardItem, TextItem } from '../../core/models/board';
 import { EditorStore } from './editor-store';
 import { centerOf } from './items';
+import { NOTE_PAPERS } from './text-styles';
 import { fitView } from './viewport';
 
 describe('EditorStore', () => {
@@ -47,7 +48,7 @@ describe('EditorStore', () => {
 
   describe('words', () => {
     const write = (text: string) => {
-      store.addText();
+      store.addText('plain');
       store.typeText(text);
       store.finishText();
       return store.board().items.at(-1) as TextItem;
@@ -55,7 +56,7 @@ describe('EditorStore', () => {
 
     it('adds words in the middle as one step, however much is typed', () => {
       const empty = store.board();
-      store.addText();
+      store.addText('plain');
       store.typeText('H');
       store.typeText('Hi');
       expect(store.board()).toBe(empty);
@@ -71,7 +72,7 @@ describe('EditorStore', () => {
     });
 
     it('leaves nothing behind when new words stay empty', () => {
-      store.addText();
+      store.addText('plain');
       store.typeText(' \n ');
       store.finishText();
       expect(store.board().items).toEqual([]);
@@ -140,6 +141,70 @@ describe('EditorStore', () => {
       store.setTextBackground('#fbe9a9');
       store.finishText();
       expect(store.board().items[0]).toMatchObject({ text: 'Hi', backgroundColor: '#fbe9a9' });
+    });
+
+    it('starts a note slightly tilted, in the middle, on colored paper', () => {
+      store.addText('note');
+      store.typeText('Hi');
+      store.finishText();
+      const [note] = store.board().items as TextItem[];
+      expect(Math.abs(note.rotation)).toBe(2);
+      expect(centerOf(note).x).toBeCloseTo(800);
+      expect(centerOf(note).y).toBeCloseTo(600);
+      expect(NOTE_PAPERS.map(({ value }) => value)).toContain(note.color);
+    });
+
+    it('keeps the words, middle, font and size when the style changes, as one step each', () => {
+      const plain = write('Dream big');
+      const before = store.board();
+      for (const style of ['note', 'magazine', 'plain'] as const) {
+        expect(store.setTextStyle(style)).toBe(true);
+        const [item] = store.board().items as TextItem[];
+        expect(item).toMatchObject({
+          style,
+          text: 'Dream big',
+          font: plain.font,
+          seed: plain.seed,
+        });
+        expect(item.fontSize).toBe(plain.fontSize);
+        expect(centerOf(item).x).toBeCloseTo(centerOf(plain).x);
+        expect(centerOf(item).y).toBeCloseTo(centerOf(plain).y);
+      }
+      const [back] = store.board().items as TextItem[];
+      expect(back.width).toBeCloseTo(plain.width);
+      store.undo();
+      store.undo();
+      store.undo();
+      expect(store.board()).toBe(before);
+    });
+
+    it('refuses the magazine style for long text, without losing any', () => {
+      write('x'.repeat(41));
+      const before = store.board();
+      expect(store.setTextStyle('magazine')).toBe(false);
+      expect(store.board()).toBe(before);
+      store.editText(before.items[0].id);
+      store.typeText('x'.repeat(40));
+      expect(store.setTextStyle('magazine')).toBe(true);
+    });
+
+    it('changes the seed only with a shuffle, one step each', () => {
+      const { seed, id } = write('Hi');
+      store.setTextStyle('magazine');
+      store.editText(id);
+      store.typeText('Hide');
+      store.finishText();
+      store.duplicateSelected();
+      expect(store.board().items).toMatchObject([{ seed }, { seed }]);
+      const before = store.board();
+      store.shuffleText();
+      store.shuffleText();
+      const [original, copy] = store.board().items as TextItem[];
+      expect(original.seed).toBe(seed);
+      expect(copy.seed).not.toBe(seed);
+      store.undo();
+      store.undo();
+      expect(store.board()).toBe(before);
     });
 
     it('keeps words and their seed in a duplicate, and never cuts them', () => {

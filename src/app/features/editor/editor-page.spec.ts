@@ -14,6 +14,7 @@ import { centerOf } from './items';
 import { CUT_MESSAGES } from './lasso';
 import { pictureMessages } from './picture-files';
 import { PictureReader } from './picture-reader';
+import { TOO_LONG } from './text-bar';
 
 describe('EditorPage', () => {
   const save = vi.fn();
@@ -164,8 +165,11 @@ describe('EditorPage', () => {
         field()!.dispatchEvent(new Event('input'));
         await fixture.whenStable();
       };
-      const start = async () => {
+      const start = async (style = 'Plain text') => {
         await press('t');
+        [...element.querySelectorAll<HTMLElement>('app-add-words [role=menuitem]')]
+          .find((choice) => choice.textContent?.trim() === style)!
+          .click();
         await vi.waitFor(() => expect(store.editedText()).not.toBeNull());
         await fixture.whenStable();
       };
@@ -181,6 +185,55 @@ describe('EditorPage', () => {
       expect(field()).toBeNull();
       expect(store.board().items).toMatchObject([{ kind: 'text', text: 'Hello' }]);
       expect(stage.findOne('.text')!.visible()).toBe(true);
+    });
+
+    it('keeps shortcuts away from the board while a style is picked', async () => {
+      const { element, press, store } = await setupWords();
+      store.setBackground({ kind: 'color', value: '#ffffff' });
+      await press('t');
+      const board = store.board();
+      await press('z', document.body, { metaKey: true });
+      expect(store.board()).toBe(board);
+      await press('Escape', element.querySelector('app-add-words app-menu')!);
+      expect(element.querySelector('app-add-words app-menu')).toBeNull();
+      expect(store.editedText()).toBeNull();
+    });
+
+    it('draws magazine letters while they are typed, up to the limit', async () => {
+      const { press, field, type, start, store, stage } = await setupWords();
+      await start('Magazine cutout');
+      expect(document.activeElement).toBe(field());
+      expect(field()!.maxLength).toBe(40);
+      await type('Hello');
+      const node = stage.findOne<Konva.Shape>('.text')!;
+      expect(node.visible()).toBe(true);
+      expect(node.getAttr('item').text).toBe('Hello');
+      expect(store.board().items).toEqual([]);
+      await press('Escape', field()!);
+      expect(store.board().items).toMatchObject([{ style: 'magazine', text: 'Hello' }]);
+    });
+
+    it('switches styles while typing, and says when the text is too long', async () => {
+      const { fixture, element, field, type, start, store } = await setupWords();
+      const show = vi.spyOn(TestBed.inject(Toaster), 'show');
+      const pick = async (style: string) => {
+        [...element.querySelectorAll<HTMLElement>('app-text-bar button')]
+          .find((choice) => choice.textContent?.trim() === style)!
+          .click();
+        await fixture.whenStable();
+      };
+      await start('Note');
+      await type('x'.repeat(41));
+      await pick('Magazine cutout');
+      expect(show).toHaveBeenCalledWith(TOO_LONG);
+      expect(store.editedText()?.style).toBe('note');
+      await type('Hello');
+      await pick('Magazine cutout');
+      expect(field()!.value).toBe('Hello');
+      expect(document.activeElement).toBe(field());
+      const { seed } = store.editedText()!;
+      await pick('Shuffle');
+      expect(store.editedText()!.seed).not.toBe(seed);
     });
 
     it('keeps shortcuts away from the board while someone types', async () => {

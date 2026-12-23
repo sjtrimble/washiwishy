@@ -7,6 +7,7 @@ import {
   ImageItem,
   TapeItem,
   TextItem,
+  TextStyle,
 } from '../../core/models/board';
 import { newBoard } from '../../core/services/new-board';
 import { newId } from '../../core/services/new-id';
@@ -34,8 +35,8 @@ import {
 import { CutProblem, cutWithLasso } from './lasso';
 import { LayerMove, canReorder, reorder } from './layers';
 import { withBackground } from './text-layout';
-import { withFittingHeight } from './text-painter';
-import { NEW_TEXT_SIZE, NEW_TEXT_WIDTH, PLAIN_FONTS, TEXT_COLORS } from './text-styles';
+import { withFittingHeight, withStyle } from './text-painter';
+import { NOTE_TILT, PLAIN_FONTS, TEXT_STYLES } from './text-styles';
 import {
   Point,
   Size,
@@ -266,7 +267,7 @@ export class EditorStore {
   }
 
   /** Starts new words in the middle of the visible board. The fonts must be loaded. */
-  addText(): void {
+  addText(style: TextStyle): void {
     if (this.draft()) {
       return;
     }
@@ -274,22 +275,25 @@ export class EditorStore {
     this.select([]);
     const board = this.board();
     const center = freeSpot(this.visibleCenter(), board.items.map(centerOf), board);
+    const { color, width, fontSize } = TEXT_STYLES[style];
+    const seed = newSeed();
     const item = withFittingHeight({
       kind: 'text',
       id: newId(),
       text: '',
-      style: 'plain',
+      style,
       font: PLAIN_FONTS[0].id,
-      color: TEXT_COLORS[0].value,
-      fontSize: NEW_TEXT_SIZE,
-      seed: Math.floor(Math.random() * 2 ** 32),
-      x: center.x - NEW_TEXT_WIDTH / 2,
-      y: center.y,
-      width: NEW_TEXT_WIDTH,
+      color,
+      fontSize,
+      seed,
+      x: 0,
+      y: 0,
+      width,
       height: 0,
-      rotation: 0,
+      rotation: style === 'note' ? (seed % 2 === 0 ? NOTE_TILT : -NOTE_TILT) : 0,
     });
-    this.draft.set({ item: { ...item, y: center.y - item.height / 2 }, isNew: true });
+    const { x, y } = centerOf(item);
+    this.draft.set({ item: { ...item, x: center.x - x, y: center.y - y }, isNew: true });
   }
 
   /** Does nothing for anything but words. */
@@ -330,6 +334,20 @@ export class EditorStore {
       items.map((item) => (item.id === id && !sameWords(item, finished) ? finished : item)),
     );
     this.select([id]);
+  }
+
+  /** Keeps the words. False when there are too many characters for the style. */
+  setTextStyle(style: TextStyle): boolean {
+    if (this.activeTexts().some(({ text }) => text.length > TEXT_STYLES[style].maxLength)) {
+      return false;
+    }
+    this.changeWords((item) => withStyle(item, style));
+    return true;
+  }
+
+  /** Gives magazine cutouts a new random look. */
+  shuffleText(): void {
+    this.changeWords((item) => ({ ...item, seed: newSeed() }));
   }
 
   /** Pass undefined for no background. */
@@ -517,10 +535,16 @@ export class EditorStore {
   }
 }
 
+function newSeed(): number {
+  return Math.floor(Math.random() * 2 ** 32);
+}
+
 function sameWords(a: BoardItem, b: TextItem): boolean {
   return (
     a.kind === 'text' &&
     a.text === b.text &&
+    a.style === b.style &&
+    a.seed === b.seed &&
     a.font === b.font &&
     a.color === b.color &&
     a.backgroundColor === b.backgroundColor

@@ -216,7 +216,7 @@ export class EditorPage implements OnInit {
         return event.repeat ? undefined : this.toggleCutter(shortcut.action);
       case 'words':
         event.preventDefault();
-        return event.repeat ? undefined : void this.words().add();
+        return event.repeat ? undefined : this.words().choose();
       case 'duplicate':
         // Always, because the browser would bookmark the page.
         event.preventDefault();
@@ -264,7 +264,8 @@ export class EditorPage implements OnInit {
       !isTextEntry(event.target) &&
       !this.store.editedText() &&
       !this.helpOpen() &&
-      this.canvas.menuAt() === null
+      this.canvas.menuAt() === null &&
+      this.words().menuAt() === null
     );
   }
 

@@ -1,24 +1,44 @@
 @if (store.editedText(); as item) {
-  <textarea
-    #field
-    aria-label="Words"
-    placeholder="Type something"
-    spellcheck="false"
-    [attr.maxlength]="maxLength"
-    [value]="item.text"
-    [style.width.px]="item.width"
-    [style.height.px]="item.height"
-    [style.transform]="transform()"
-    [style.padding.px]="paddingOf(item)"
-    [style.background-color]="item.backgroundColor"
-    [style.color]="item.color"
-    [style.font-family]="font().family"
-    [style.font-weight]="font().weight"
-    [style.font-size.px]="item.fontSize"
-    [style.line-height]="lineHeight"
-    [style.--zoom]="store.view().scale"
-    (input)="store.typeText(field.value)"
-    (scroll)="field.scrollTop = 0"
-    (focusout)="leave($event)"
-  ></textarea>
+  @if (item.style === 'magazine') {
+    <textarea
+      #field
+      class="typing"
+      aria-label="Words"
+      placeholder="Type something"
+      rows="2"
+      spellcheck="false"
+      [attr.maxlength]="styles.magazine.maxLength"
+      [value]="item.text"
+      [class.above]="typingAt()?.above"
+      [style.left.px]="typingAt()?.left"
+      [style.top.px]="typingAt()?.top"
+      (input)="store.typeText(field.value)"
+      (focusout)="leave($event)"
+    ></textarea>
+  } @else {
+    <textarea
+      #field
+      class="over"
+      [class.note]="item.style === 'note'"
+      aria-label="Words"
+      placeholder="Type something"
+      spellcheck="false"
+      [attr.maxlength]="styles[item.style].maxLength"
+      [value]="item.text"
+      [style.width.px]="item.width"
+      [style.height.px]="item.height"
+      [style.transform]="transform()"
+      [style.padding.px]="paddingOf(item)"
+      [style.background-color]="look()?.paper"
+      [style.color]="look()?.ink"
+      [style.font-family]="look()?.family"
+      [style.font-weight]="look()?.weight"
+      [style.font-size.px]="item.fontSize"
+      [style.line-height]="lineHeight"
+      [style.--zoom]="store.view().scale"
+      (input)="store.typeText(field.value)"
+      (scroll)="field.scrollTop = 0"
+      (focusout)="leave($event)"
+    ></textarea>
+  }
 }

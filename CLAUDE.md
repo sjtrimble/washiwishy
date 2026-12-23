@@ -130,7 +130,18 @@ interface TapeItem extends BaseItem {
   tapeId: string;         // a design in the tape registry, tape-designs.ts
 }
 
-type BoardItem = ImageItem | TapeItem;
+interface TextItem extends BaseItem {
+  kind: 'text';
+  text: string;
+  style: 'plain' | 'note' | 'magazine';
+  font: string;           // a font in the registry, text-styles.ts. Only plain text shows it
+  color: string;          // letters in plain text, paper in a note
+  backgroundColor?: string;  // box behind plain text. Left out when there is none
+  fontSize: number;       // board units. Line breaks follow from it and the width
+  seed: number;           // picks the look of a magazine cutout. Only Shuffle changes it
+}
+
+type BoardItem = ImageItem | TapeItem | TextItem;
 
 interface Asset {
   id: string;
