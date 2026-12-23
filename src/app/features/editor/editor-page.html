@@ -10,3 +10,7 @@
   <app-add-pictures />
   <app-background-picker />
 </aside>
+@if (canvas.menuAt(); as at) {
+  <app-layer-menu [at]="at" (closed)="canvas.menuAt.set(null)" />
+}
+<app-shortcuts-dialog [(open)]="helpOpen" />

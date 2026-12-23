@@ -53,6 +53,12 @@
   </div>
 </app-panel>
 
+<app-panel heading="Menu">
+  <div class="row">
+    <button appButton type="button" (click)="openMenu($event)">Open menu</button>
+  </div>
+</app-panel>
+
 <app-panel heading="Toast">
   <div class="row">
     <button appButton type="button" (click)="toaster.show('Here is a tip')">Info</button>
@@ -74,3 +80,11 @@
     </button>
   </div>
 </app-dialog>
+
+@if (menuAt(); as at) {
+  <app-menu label="Example" [at]="at" (closed)="menuAt.set(null)">
+    <button appMenuItem type="button" hint="S">Stick it down</button>
+    <button appMenuItem type="button">Smooth it out</button>
+    <button appMenuItem type="button" disabled>Disabled example</button>
+  </app-menu>
+}

@@ -3,6 +3,7 @@ import { Injectable, computed, signal } from '@angular/core';
 import { Background, Board, BoardItem } from '../../core/models/board';
 import { Gesture, History, record, redo, startHistory, undo } from './history';
 import { Placement, duplicatesOf, moveItems, placeItems } from './items';
+import { LayerMove, canReorder, reorder } from './layers';
 import { SAMPLE_BOARD } from './sample-board';
 import {
   Point,
@@ -91,6 +92,16 @@ export class EditorStore {
 
   placeItems(placements: readonly Placement[]): void {
     this.changeItems((items, board) => placeItems(items, placements, board));
+  }
+
+  /** Pass the same gesture for every step while a key is held. */
+  layerSelected(move: LayerMove, gesture?: Gesture): void {
+    this.changeItems((items) => reorder(items, this.selection(), move), gesture);
+  }
+
+  /** False when the selection is already as far as this move can take it. */
+  canLayerSelected(move: LayerMove): boolean {
+    return canReorder(this.board().items, this.selection(), move);
   }
 
   duplicateSelected(): void {

@@ -1,0 +1,13 @@
+<app-menu label="Layer order" [at]="at()" (closed)="closed.emit()">
+  @for (action of actions; track action.move) {
+    <button
+      appMenuItem
+      type="button"
+      [hint]="action.hint"
+      [disabled]="!store.canLayerSelected(action.move)"
+      (click)="store.layerSelected(action.move)"
+    >
+      {{ action.label }}
+    </button>
+  }
+</app-menu>

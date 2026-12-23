@@ -39,6 +39,9 @@ export class BoardCanvas {
   /** Assets that are loaded or loading. */
   private readonly wantedPictures = new Set<string>();
 
+  /** Where the right-click menu is open, in window pixels. null means closed. */
+  readonly menuAt = signal<Point | null>(null);
+
   /** Holds the items, and hides whatever hangs over the board edge. */
   private readonly itemGroup = new Konva.Group();
   private readonly itemNodes = new Map<string, Konva.Image>();
@@ -189,6 +192,26 @@ export class BoardCanvas {
         marquee?.abort();
         marquee = this.startMarquee(evt, container);
       }
+    });
+
+    stage.on<'contextmenu'>('contextmenu', ({ evt, target }) => {
+      // Ctrl+click on a Mac and a long press on a touch screen also started a press. Without this
+      // it would go on to draw a marquee, drag the item or change the selection.
+      marquee?.abort();
+      pressedWasSelected = false;
+      if (target === stage) {
+        return;
+      }
+      evt.preventDefault();
+      if (this.isItemInHand()) {
+        return;
+      }
+      target.stopDrag();
+      // Anything else that can be hit is a handle, which belongs to the current selection.
+      if (this.itemNodes.has(target.id()) && !this.store.selection().includes(target.id())) {
+        this.store.select([target.id()]);
+      }
+      this.menuAt.set({ x: evt.clientX, y: evt.clientY });
     });
 
     return () => marquee?.abort();

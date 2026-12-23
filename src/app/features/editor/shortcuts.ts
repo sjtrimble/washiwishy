@@ -1,7 +1,10 @@
-/** Which keys do what in the editor. */
+/** Which keys do what in the editor, and how they are listed for people. */
+
+import { LayerMove } from './layers';
 
 export type Shortcut =
-  | { action: 'remove' | 'duplicate' | 'deselect' | 'undo' | 'redo' }
+  | { action: 'remove' | 'duplicate' | 'deselect' | 'undo' | 'redo' | 'help' }
+  | { action: 'layer'; move: LayerMove }
   | { action: 'nudge'; dx: number; dy: number };
 
 const NUDGE = 1;
@@ -22,8 +25,12 @@ export function isTextEntry(target: EventTarget | null): boolean {
 }
 
 export function shortcutFor(
-  event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'altKey' | 'metaKey' | 'ctrlKey'>,
+  event: Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey' | 'altKey' | 'metaKey' | 'ctrlKey'>,
 ): Shortcut | null {
+  const move = layerMoveFor(event);
+  if (move) {
+    return { action: 'layer', move };
+  }
   if (event.altKey) {
     return null;
   }
@@ -51,7 +58,103 @@ export function shortcutFor(
       return { action: 'remove' };
     case 'Escape':
       return { action: 'deselect' };
+    case '?':
+      return { action: 'help' };
     default:
       return null;
   }
+}
+
+/**
+ * Goes by the position of the key, because Shift and Alt change the character it types.
+ * Some Mac browsers may keep Cmd+Shift+[ and ] for switching tabs, so the page never sees them.
+ * Not yet tested with a real keyboard. The other shortcuts do the same.
+ */
+function layerMoveFor({
+  code,
+  shiftKey,
+  altKey,
+  metaKey,
+  ctrlKey,
+}: Pick<KeyboardEvent, 'code' | 'shiftKey' | 'altKey' | 'metaKey' | 'ctrlKey'>): LayerMove | null {
+  if (code !== 'BracketRight' && code !== 'BracketLeft') {
+    return null;
+  }
+  const up = code === 'BracketRight';
+  const command = metaKey || ctrlKey;
+  const extra = shiftKey || altKey;
+  if (command && !extra) {
+    return up ? 'forward' : 'backward';
+  }
+  return command || !extra ? (up ? 'front' : 'back') : null;
+}
+
+/** Keys pressed together. Mod is Cmd on a Mac and Ctrl elsewhere. */
+export type KeyCombo = readonly string[];
+
+export interface ShortcutHelp {
+  label: string;
+  /** Different ways to do the same thing. */
+  combos: readonly KeyCombo[];
+}
+
+export const LAYER_ACTIONS: readonly (ShortcutHelp & { move: LayerMove })[] = [
+  { move: 'forward', label: 'Bring forward', combos: [['Mod', ']']] },
+  { move: 'backward', label: 'Send backward', combos: [['Mod', '[']] },
+  {
+    move: 'front',
+    label: 'Bring to front',
+    combos: [[']'], ['Mod', 'Shift', ']'], ['Mod', 'Alt', ']']],
+  },
+  {
+    move: 'back',
+    label: 'Send to back',
+    combos: [['['], ['Mod', 'Shift', '['], ['Mod', 'Alt', '[']],
+  },
+];
+
+export const SHORTCUT_GROUPS: readonly { heading: string; shortcuts: readonly ShortcutHelp[] }[] = [
+  {
+    heading: 'Edit',
+    shortcuts: [
+      { label: 'Undo', combos: [['Mod', 'Z']] },
+      {
+        label: 'Redo',
+        combos: [
+          ['Mod', 'Shift', 'Z'],
+          ['Ctrl', 'Y'],
+        ],
+      },
+      { label: 'Duplicate', combos: [['Mod', 'D']] },
+      { label: 'Delete', combos: [['Delete'], ['Backspace']] },
+      { label: 'Nudge', combos: [['Arrow keys']] },
+      { label: 'Nudge further', combos: [['Shift', 'Arrow keys']] },
+      { label: 'Deselect', combos: [['Esc']] },
+    ],
+  },
+  { heading: 'Layers', shortcuts: LAYER_ACTIONS },
+  {
+    heading: 'View',
+    shortcuts: [
+      { label: 'Move around the board', combos: [['Space + drag']] },
+      { label: 'Show shortcuts', combos: [['?']] },
+    ],
+  },
+];
+
+const MAC_KEYS = new Map([
+  ['Mod', '⌘'],
+  ['Shift', '⇧'],
+  ['Alt', '⌥'],
+  ['Ctrl', '⌃'],
+]);
+
+export function comboLabel(combo: KeyCombo, mac = isMac()): string {
+  return mac
+    ? combo.map((key) => MAC_KEYS.get(key) ?? key).join(' ')
+    : combo.map((key) => (key === 'Mod' ? 'Ctrl' : key)).join(' + ');
+}
+
+function isMac(): boolean {
+  return /Mac|iPhone|iPad/.test(navigator.platform);
 }

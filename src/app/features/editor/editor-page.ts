@@ -8,9 +8,11 @@ import { BoardView } from './board-view';
 import { EditorStore } from './editor-store';
 import { Gesture } from './history';
 import { HistoryControls } from './history-controls';
+import { LayerMenu } from './layer-menu';
 import { isWebPicture, pictureMessages } from './picture-files';
 import { PictureImporter } from './picture-importer';
 import { isTextEntry, shortcutFor } from './shortcuts';
+import { ShortcutsDialog } from './shortcuts-dialog';
 import { ZoomControls } from './zoom-controls';
 
 /**
@@ -19,7 +21,15 @@ import { ZoomControls } from './zoom-controls';
  */
 @Component({
   selector: 'app-editor-page',
-  imports: [AddPictures, BackgroundPicker, BoardView, HistoryControls, ZoomControls],
+  imports: [
+    AddPictures,
+    BackgroundPicker,
+    BoardView,
+    HistoryControls,
+    LayerMenu,
+    ShortcutsDialog,
+    ZoomControls,
+  ],
   providers: [EditorStore, BoardCanvas, PictureImporter],
   templateUrl: './editor-page.html',
   host: {
@@ -33,16 +43,17 @@ import { ZoomControls } from './zoom-controls';
 })
 export class EditorPage {
   protected readonly store = inject(EditorStore);
-  private readonly canvas = inject(BoardCanvas);
+  protected readonly canvas = inject(BoardCanvas);
   private readonly importer = inject(PictureImporter);
   private readonly toaster = inject(Toaster);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly boardView = viewChild.required(BoardView);
 
   protected readonly filesOver = signal(false);
+  protected readonly helpOpen = signal(false);
   private lastEntered: EventTarget | null = null;
-  /** Holding an arrow key is one undo step, however far it goes. */
-  private nudge: Gesture = Symbol();
+  /** Holding an arrow or layer key is one undo step, however far it goes. */
+  private held: Gesture = Symbol();
 
   protected dragEnter(event: DragEvent): void {
     this.lastEntered = event.target;
@@ -92,8 +103,19 @@ export class EditorPage {
   }
 
   protected pressKey(event: KeyboardEvent): void {
-    const shortcut = isTextEntry(event.target) ? null : shortcutFor(event);
-    if (!shortcut) {
+    const shortcut = shortcutFor(event);
+    // Everywhere, even in a text field or a dialog, because Cmd+[ is "go back" in Mac browsers.
+    if (shortcut?.action === 'layer' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+    }
+    const boardHasKeys =
+      !isTextEntry(event.target) && !this.helpOpen() && this.canvas.menuAt() === null;
+    if (!shortcut || !boardHasKeys) {
+      return;
+    }
+    if (shortcut.action === 'help') {
+      event.preventDefault();
+      this.helpOpen.set(true);
       return;
     }
     // Always, because the browser would bookmark the page.
@@ -112,16 +134,18 @@ export class EditorPage {
       return;
     }
     event.preventDefault();
+    if (!event.repeat) {
+      this.held = Symbol();
+    }
     switch (shortcut.action) {
       case 'remove':
         return this.store.removeSelected();
       case 'deselect':
         return this.store.select([]);
       case 'nudge':
-        if (!event.repeat) {
-          this.nudge = Symbol();
-        }
-        return this.store.moveSelected(shortcut.dx, shortcut.dy, this.nudge);
+        return this.store.moveSelected(shortcut.dx, shortcut.dy, this.held);
+      case 'layer':
+        return this.store.layerSelected(shortcut.move, this.held);
       case 'duplicate':
         // Holding the keys down should not fill the board with copies.
         return event.repeat ? undefined : this.store.duplicateSelected();

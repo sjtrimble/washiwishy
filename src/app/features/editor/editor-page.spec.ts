@@ -320,5 +320,120 @@ describe('EditorPage', () => {
       store.undo();
       expect(store.board()).toBe(before);
     });
+
+    describe('layers', () => {
+      async function setupThree() {
+        const page = await setup();
+        for (let count = 1; count <= 3; count++) {
+          page.view.dispatchEvent(transferEvent('drop', { files: [picture()], x: 300, y: 250 }));
+          await page.settle(count);
+        }
+        const { store, stage, fixture, element } = page;
+        const [a, b, c] = store.board().items.map(({ id }) => id);
+        const names = new Map([
+          [a, 'a'],
+          [b, 'b'],
+          [c, 'c'],
+        ]);
+        const order = () =>
+          store
+            .board()
+            .items.map(({ id }) => names.get(id))
+            .join('');
+        const press = (init: KeyboardEventInit, target: Element = document.body) => {
+          const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+          target.dispatchEvent(event);
+          return event;
+        };
+        const rightClick = async (target: Konva.Node) => {
+          const evt = new MouseEvent('contextmenu', { cancelable: true, clientX: 40, clientY: 50 });
+          target.fire('contextmenu', { evt }, true);
+          await fixture.whenStable();
+          return evt;
+        };
+        const node = (id: string) => stage.findOne<Konva.Image>(`#${id}`)!;
+        const menu = () => element.querySelector<HTMLElement>('[role=menu]');
+        return { ...page, a, b, c, order, press, rightClick, node, menu };
+      }
+
+      it('reorders with keys, on the canvas too, as undoable steps', async () => {
+        const { fixture, a, store, order, press, node } = await setupThree();
+        store.select([a]);
+        press({ code: 'BracketRight', metaKey: true });
+        expect(order()).toBe('bac');
+        await fixture.whenStable();
+        expect(node(a).zIndex()).toBe(1);
+        press({ code: 'BracketRight' });
+        expect(order()).toBe('bca');
+        press({ code: 'BracketLeft', metaKey: true });
+        press({ code: 'BracketLeft', metaKey: true, repeat: true });
+        expect(order()).toBe('abc');
+        store.undo();
+        expect(order()).toBe('bca');
+        store.undo();
+        expect(order()).toBe('bac');
+      });
+
+      it('never lets Cmd+[ leave the page', async () => {
+        const { element, order, press, store, rightClick, node, a } = await setupThree();
+        const back = { code: 'BracketLeft', metaKey: true };
+        store.select([]);
+        expect(press(back).defaultPrevented).toBe(true);
+
+        const field = document.createElement('input');
+        element.append(field);
+        store.select([a]);
+        expect(press({ code: 'BracketRight', metaKey: true }, field).defaultPrevented).toBe(true);
+        // Typing a bracket still works.
+        expect(press({ code: 'BracketRight' }, field).defaultPrevented).toBe(false);
+
+        await rightClick(node(a));
+        expect(press({ code: 'BracketRight', metaKey: true }).defaultPrevented).toBe(true);
+        expect(order()).toBe('abc');
+      });
+
+      it('opens a menu for the item that was right-clicked', async () => {
+        const { fixture, a, store, order, rightClick, node, menu } = await setupThree();
+        expect((await rightClick(node(a))).defaultPrevented).toBe(true);
+        expect(store.selection()).toEqual([a]);
+        const items = [...menu()!.querySelectorAll<HTMLButtonElement>('button')];
+        expect(items.map((item) => item.disabled)).toEqual([false, true, false, true]);
+        items[2].click();
+        await fixture.whenStable();
+        expect(order()).toBe('bca');
+        expect(menu()).toBeNull();
+      });
+
+      it('keeps a multi-selection, and leaves empty space to the browser', async () => {
+        const { a, b, store, stage, rightClick, node, menu } = await setupThree();
+        store.select([a, b]);
+        expect((await rightClick(stage)).defaultPrevented).toBe(false);
+        expect(menu()).toBeNull();
+        await rightClick(node(b));
+        expect(store.selection()).toEqual([a, b]);
+        expect(menu()).not.toBeNull();
+      });
+
+      it('shows the shortcuts with "?", and keeps other keys off the board meanwhile', async () => {
+        // jsdom may not implement modal dialogs.
+        const proto = HTMLDialogElement.prototype;
+        const original = proto.showModal;
+        proto.showModal = function () {
+          this.setAttribute('open', '');
+        };
+        const { fixture, element, a, store, press } = await setupThree();
+        store.select([a]);
+        press({ key: '?', code: 'Slash', shiftKey: true });
+        await fixture.whenStable();
+        const dialog = element.querySelector('dialog')!;
+        expect(dialog.open).toBe(true);
+        expect(dialog.textContent).toContain('Bring to front');
+        press({ key: 'Delete' });
+        press({ key: 'Escape' });
+        expect(store.board().items).toHaveLength(3);
+        expect(store.selection()).toEqual([a]);
+        proto.showModal = original;
+      });
+    });
   });
 });

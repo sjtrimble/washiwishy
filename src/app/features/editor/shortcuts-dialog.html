@@ -1,0 +1,21 @@
+<app-dialog heading="Keyboard shortcuts" [(open)]="open">
+  <div class="groups">
+    @for (group of groups; track group.heading) {
+      <section>
+        <h3>{{ group.heading }}</h3>
+        <dl>
+          @for (shortcut of group.shortcuts; track shortcut.label) {
+            <div>
+              <dt>{{ shortcut.label }}</dt>
+              <dd>
+                @for (keys of shortcut.keys; track keys) {
+                  <kbd>{{ keys }}</kbd>
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+      </section>
+    }
+  </div>
+</app-dialog>
