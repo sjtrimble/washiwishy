@@ -3,6 +3,7 @@ app-board-view {
   display: block;
   overflow: hidden;
   background: var(--color-surface-sunken);
+  user-select: none;
 
   // Out of the flow, so the canvas can never hold the area open when the window shrinks.
   .surface {
@@ -10,9 +11,46 @@ app-board-view {
     inset: 0;
   }
 
+  // Lies exactly over the visible part of the board, and lets the pointer through to it.
+  .frame {
+    position: absolute;
+    display: grid;
+    padding: var(--space-2);
+    place-items: center;
+    pointer-events: none;
+  }
+
+  .dropping {
+    outline: 3px dashed var(--color-accent);
+    outline-offset: -3px;
+  }
+
+  .note {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: center;
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    text-align: center;
+  }
+
+  .note button {
+    pointer-events: auto;
+  }
+
   &.can-pan {
     cursor: grab;
     touch-action: none;
+
+    // Keeps a pan from also dragging a picture or drawing a selection.
+    .surface,
+    .note button {
+      pointer-events: none;
+    }
   }
 
   &.panning {

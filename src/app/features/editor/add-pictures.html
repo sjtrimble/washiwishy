@@ -1,0 +1,2 @@
+<button appButton type="button" (click)="picker.click()">{{ label() }}</button>
+<input #picker type="file" multiple hidden [accept]="accept" (change)="add(picker)" />

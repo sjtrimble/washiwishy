@@ -1,4 +1,12 @@
-import { View, fitView, panView, resizeView, zoomView } from './viewport';
+import {
+  View,
+  fitView,
+  panView,
+  resizeView,
+  toBoardPoint,
+  visibleBoard,
+  zoomView,
+} from './viewport';
 
 const board = { width: 1200, height: 1600 };
 const viewport = { width: 1000, height: 912 };
@@ -56,5 +64,27 @@ describe('viewport', () => {
     const resized = resizeView(view, viewport, to, board);
     expect(resized.scale).toBe(1);
     expect(boardPointAt(resized, 350, 250)).toEqual(boardPointAt(view, 500, 456));
+  });
+
+  it('finds the board point under a position', () => {
+    expect(toBoardPoint({ scale: 0.5, x: 200, y: 32 }, { x: 300, y: 82 })).toEqual({
+      x: 200,
+      y: 100,
+    });
+  });
+
+  it('finds the part of the board that is on screen', () => {
+    expect(visibleBoard({ scale: 0.5, x: 200, y: 32 }, board, viewport)).toEqual({
+      x: 200,
+      y: 32,
+      width: 600,
+      height: 800,
+    });
+    expect(visibleBoard({ scale: 1, x: -400, y: 500 }, board, viewport)).toEqual({
+      x: 0,
+      y: 500,
+      width: 800,
+      height: 412,
+    });
   });
 });

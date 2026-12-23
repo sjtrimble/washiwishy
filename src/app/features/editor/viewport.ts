@@ -5,6 +5,13 @@ export interface Size {
   height: number;
 }
 
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Rect extends Point, Size {}
+
 /** Screen position = board position * scale + (x, y). */
 export interface View {
   scale: number;
@@ -22,7 +29,8 @@ const MAX_SCALE = 4;
 /** How much of the board always stays on screen when panning. */
 const KEEP_VISIBLE = 64;
 
-const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+export const clamp = (value: number, min: number, max: number) =>
+  Math.min(Math.max(value, min), max);
 
 /** Shows the whole board, centered in the space above the zoom controls. */
 export function fitView(board: Size, viewport: Size): View {
@@ -62,6 +70,23 @@ export function panView(view: View, dx: number, dy: number, board: Size, viewpor
 /** Keeps the same board point in the middle when the window changes size. */
 export function resizeView(view: View, from: Size, to: Size, board: Size): View {
   return panView(view, (to.width - from.width) / 2, (to.height - from.height) / 2, board, to);
+}
+
+/** Turns a position inside the viewport into board coordinates. */
+export function toBoardPoint(view: View, { x, y }: Point): Point {
+  return { x: (x - view.x) / view.scale, y: (y - view.y) / view.scale };
+}
+
+/** The part of the board that is on screen, in viewport pixels. */
+export function visibleBoard(view: View, board: Size, viewport: Size): Rect {
+  const x = Math.max(view.x, 0);
+  const y = Math.max(view.y, 0);
+  return {
+    x,
+    y,
+    width: Math.max(Math.min(view.x + board.width * view.scale, viewport.width) - x, 0),
+    height: Math.max(Math.min(view.y + board.height * view.scale, viewport.height) - y, 0),
+  };
 }
 
 function keepBoardVisible(view: View, board: Size, viewport: Size): View {

@@ -3,20 +3,25 @@ import {
   DestroyRef,
   ElementRef,
   afterNextRender,
+  computed,
   inject,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
 
+import { AddPictures } from './add-pictures';
 import { BoardCanvas } from './board-canvas';
 import { EditorStore } from './editor-store';
+import { isTextEntry } from './shortcuts';
+import { Point, toBoardPoint } from './viewport';
 
-const TEXT_ENTRY = 'input:not([type=color]), textarea, select, [contenteditable]';
-const CONTROLS = `${TEXT_ENTRY}, input, button, a, dialog`;
+const CONTROLS = 'input, button, a, dialog';
 
 /** The area the board is drawn in. Reports its size and handles space+drag panning. */
 @Component({
   selector: 'app-board-view',
+  imports: [AddPictures],
   templateUrl: './board-view.html',
   host: {
     '[class.can-pan]': 'spaceHeld()',
@@ -33,10 +38,16 @@ const CONTROLS = `${TEXT_ENTRY}, input, button, a, dialog`;
   },
 })
 export class BoardView {
-  private readonly store = inject(EditorStore);
+  /** Whether files are being dragged over the editor. */
+  readonly filesOver = input(false);
+
+  protected readonly store = inject(EditorStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly surface = viewChild.required<ElementRef<HTMLDivElement>>('surface');
 
+  protected readonly empty = computed(
+    () => this.store.board().items.length === 0 && this.store.placeholders().length === 0,
+  );
   protected readonly spaceHeld = signal(false);
   protected readonly panning = signal(false);
   protected hovered = false;
@@ -57,11 +68,22 @@ export class BoardView {
     });
   }
 
+  /** The board point under a position in the window, or null when that is not on the board. */
+  boardPointAt(clientX: number, clientY: number): Point | null {
+    const { left, top } = this.host.getBoundingClientRect();
+    const x = clientX - left;
+    const y = clientY - top;
+    const area = this.store.visibleArea();
+    const onBoard =
+      x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height;
+    return onBoard ? toBoardPoint(this.store.view(), { x, y }) : null;
+  }
+
   protected pressSpace(event: Event): void {
-    const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest(TEXT_ENTRY)) {
+    if (isTextEntry(event.target)) {
       return;
     }
+    const target = event.target instanceof Element ? event.target : null;
     // Space also presses a focused button. Over the board it means pan, elsewhere it does not.
     if (!this.hovered && !this.spaceHeld() && target?.closest(CONTROLS)) {
       return;

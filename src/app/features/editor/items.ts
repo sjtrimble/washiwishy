@@ -1,0 +1,191 @@
+/** Pure math and list changes for the things on a board. All positions are in board units. */
+
+import { BaseItem, BoardItem } from '../../core/models/board';
+import { Point, Rect, Size, clamp } from './viewport';
+
+/** The part of an item that moving, resizing and rotating can change. */
+export type Placement = Pick<BaseItem, 'id' | 'x' | 'y' | 'width' | 'height' | 'rotation'>;
+
+/** New pictures take up at most this share of the board, leaving room for others. */
+const MAX_SHARE = 0.5;
+/** New pictures are at least this long on their longer side, so tiny ones can be grabbed. */
+const MIN_LONG_SIDE = 80;
+/** Distance between neighbors when several pictures arrive together. */
+const FAN_STEP = 40;
+const MAX_FAN = 480;
+const DUPLICATE_OFFSET = 24;
+
+export function newId(): string {
+  // crypto.randomUUID is missing on plain http, such as a phone opening the dev server.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function rotated({ x, y }: Point, degrees: number): Point {
+  const radians = (degrees * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  return { x: x * cos - y * sin, y: x * sin + y * cos };
+}
+
+/** The four corners as they appear on the board. */
+export function cornersOf({ x, y, width, height, rotation }: Omit<Placement, 'id'>): Point[] {
+  return [
+    { x: 0, y: 0 },
+    { x: width, y: 0 },
+    { x: width, y: height },
+    { x: 0, y: height },
+  ].map((corner) => {
+    const turned = rotated(corner, rotation);
+    return { x: x + turned.x, y: y + turned.y };
+  });
+}
+
+export function centerOf(item: Placement): Point {
+  const [a, , c] = cornersOf(item);
+  return { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 };
+}
+
+/** The size a new picture gets on the board, keeping its shape. */
+export function pictureSize(pixels: Size, board: Size): Size {
+  const largest = Math.min(
+    (board.width * MAX_SHARE) / pixels.width,
+    (board.height * MAX_SHARE) / pixels.height,
+  );
+  const smallest = MIN_LONG_SIDE / Math.max(pixels.width, pixels.height);
+  const scale = Math.min(Math.max(1, smallest), largest);
+  return { width: pixels.width * scale, height: pixels.height * scale };
+}
+
+/**
+ * Centers for pictures added together, stepping down and right around a point. With the larger
+ * pictures at the back, the top left corner of every picture stays visible.
+ */
+export function fanCenters(around: Point, count: number, board: Size): Point[] {
+  const step = count > 1 ? Math.min(FAN_STEP, MAX_FAN / (count - 1)) : 0;
+  const span = step * (count - 1);
+  const startX = clamp(around.x - span / 2, 0, board.width - span);
+  const startY = clamp(around.y - span / 2, 0, board.height - span);
+  return Array.from({ length: count }, (_, i) => ({ x: startX + step * i, y: startY + step * i }));
+}
+
+/** Steps away from the start until no other center is there, so repeated pastes do not stack. */
+export function freeSpot(start: Point, taken: readonly Point[], board: Size): Point {
+  let spot = start;
+  while (taken.some((other) => Math.hypot(other.x - spot.x, other.y - spot.y) < 1)) {
+    spot = { x: spot.x + FAN_STEP, y: spot.y + FAN_STEP };
+    if (spot.x > board.width || spot.y > board.height) {
+      return start;
+    }
+  }
+  return spot;
+}
+
+/**
+ * Moves items together. The move stops where a center would leave the board, because the board
+ * hides whatever hangs over its edge and a lost item could not be grabbed again.
+ */
+export function moveItems(
+  items: readonly BoardItem[],
+  ids: readonly string[],
+  dx: number,
+  dy: number,
+  board: Size,
+): BoardItem[] {
+  const centers = items.filter((item) => ids.includes(item.id)).map(centerOf);
+  const xs = centers.map((center) => center.x);
+  const ys = centers.map((center) => center.y);
+  const moveX = clamp(dx, -Math.min(...xs), board.width - Math.max(...xs));
+  const moveY = clamp(dy, -Math.min(...ys), board.height - Math.max(...ys));
+  return items.map((item) =>
+    ids.includes(item.id) ? { ...item, x: item.x + moveX, y: item.y + moveY } : item,
+  );
+}
+
+/** Applies new sizes, angles and positions, keeping every center on the board. */
+export function placeItems(
+  items: readonly BoardItem[],
+  placements: readonly Placement[],
+  board: Size,
+): BoardItem[] {
+  return items.map((item) => {
+    const placement = placements.find(({ id }) => id === item.id);
+    if (!placement) {
+      return item;
+    }
+    const center = centerOf(placement);
+    return {
+      ...item,
+      ...placement,
+      x: placement.x + clamp(center.x, 0, board.width) - center.x,
+      y: placement.y + clamp(center.y, 0, board.height) - center.y,
+    };
+  });
+}
+
+/** Slightly offset copies, in the same order as the originals. */
+export function duplicatesOf(
+  items: readonly BoardItem[],
+  ids: readonly string[],
+  board: Size,
+): BoardItem[] {
+  const copies = items
+    .filter((item) => ids.includes(item.id))
+    .map((item) => ({ ...item, id: newId() }));
+  const centers = copies.map(centerOf);
+  // At the right or bottom edge there is no room, so go the other way.
+  const offset = (positions: number[], limit: number) =>
+    Math.max(...positions) + DUPLICATE_OFFSET > limit ? -DUPLICATE_OFFSET : DUPLICATE_OFFSET;
+  return moveItems(
+    copies,
+    copies.map((copy) => copy.id),
+    offset(
+      centers.map((center) => center.x),
+      board.width,
+    ),
+    offset(
+      centers.map((center) => center.y),
+      board.height,
+    ),
+    board,
+  );
+}
+
+export function rectBetween(a: Point, b: Point): Rect {
+  return {
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    width: Math.abs(a.x - b.x),
+    height: Math.abs(a.y - b.y),
+  };
+}
+
+/** Ids of the items a rectangle touches. Parts hanging over the board edge are hidden, so ignored. */
+export function idsTouching(items: readonly BoardItem[], rect: Rect, board: Size): string[] {
+  const left = Math.max(rect.x, 0);
+  const top = Math.max(rect.y, 0);
+  const width = Math.min(rect.x + rect.width, board.width) - left;
+  const height = Math.min(rect.y + rect.height, board.height) - top;
+  if (width < 0 || height < 0) {
+    return [];
+  }
+  const area = cornersOf({ x: left, y: top, width, height, rotation: 0 });
+  return items
+    .filter((item) => {
+      const corners = cornersOf(item);
+      return !hasGapAlongSides(corners, area) && !hasGapAlongSides(area, corners);
+    })
+    .map((item) => item.id);
+}
+
+/** Two convex shapes are apart exactly when a side of one of them has a gap in front of it. */
+function hasGapAlongSides(shape: Point[], other: Point[]): boolean {
+  return shape.some((from, i) => {
+    const to = shape[(i + 1) % shape.length];
+    const distances = (points: Point[]) =>
+      points.map(({ x, y }) => x * (to.y - from.y) + y * (from.x - to.x));
+    const a = distances(shape);
+    const b = distances(other);
+    return Math.max(...a) < Math.min(...b) || Math.max(...b) < Math.min(...a);
+  });
+}

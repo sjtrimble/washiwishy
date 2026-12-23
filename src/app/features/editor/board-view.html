@@ -1,1 +1,18 @@
 <div #surface class="surface"></div>
+<div
+  class="frame"
+  [class.dropping]="filesOver()"
+  [style.left.px]="store.visibleArea().x"
+  [style.top.px]="store.visibleArea().y"
+  [style.width.px]="store.visibleArea().width"
+  [style.height.px]="store.visibleArea().height"
+>
+  @if (filesOver()) {
+    <p class="note">Drop it like it's washi</p>
+  } @else if (empty()) {
+    <div class="note">
+      <p>Drop pictures here</p>
+      <app-add-pictures label="Browse pictures" />
+    </div>
+  }
+</div>

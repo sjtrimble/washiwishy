@@ -22,10 +22,12 @@ export type Background = { kind: 'color'; value: string } | { kind: 'pattern'; p
 
 export interface BaseItem {
   id: string;
+  /** The corner that is top left before rotating. The item turns around this point. */
   x: number;
   y: number;
   width: number;
   height: number;
+  /** Degrees, clockwise. */
   rotation: number;
 }
 

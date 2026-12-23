@@ -1,9 +1,34 @@
 import { TestBed } from '@angular/core/testing';
 import Konva from 'konva';
 
+import { AssetLibrary } from '../../core/services/asset-library';
+import { Toaster } from '../../core/services/toaster';
 import { EditorPage } from './editor-page';
+import { centerOf } from './items';
+import { pictureMessages } from './picture-files';
+import { PictureReader } from './picture-reader';
 
 describe('EditorPage', () => {
+  const save = vi.fn();
+
+  beforeEach(() => {
+    save.mockReset().mockResolvedValue(undefined);
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1, close: vi.fn() }));
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AssetLibrary, useValue: { save, screenCopy: async () => new Blob() } },
+        {
+          provide: PictureReader,
+          useValue: {
+            read: async () => ({ pixelWidth: 400, pixelHeight: 200, screen: new Blob() }),
+          },
+        },
+      ],
+    });
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
   async function setup() {
     const fixture = TestBed.createComponent(EditorPage);
     document.body.append(fixture.nativeElement);
@@ -13,7 +38,33 @@ describe('EditorPage', () => {
       element.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
     const view = element.querySelector<HTMLElement>('app-board-view')!;
     const [stage] = Konva.stages;
-    return { fixture, element, button, view, stage };
+    const store = fixture.componentInstance['store'];
+    /** Waits for added pictures to be saved, placed and loaded. */
+    const settle = async (count: number) => {
+      await vi.waitFor(() => {
+        expect(store.placeholders()).toHaveLength(0);
+        expect(store.board().items).toHaveLength(count);
+      });
+      await fixture.whenStable();
+    };
+    return { fixture, element, button, view, stage, store, settle };
+  }
+
+  const picture = (name = 'a.png') => new File(['x'], name, { type: 'image/png' });
+
+  /** jsdom has no DragEvent or ClipboardEvent. */
+  function transferEvent(
+    type: string,
+    { files = [] as File[], uri = '', x = 0, y = 0, key = 'dataTransfer' } = {},
+  ) {
+    const types = [...(files.length ? ['Files'] : []), ...(uri ? ['text/uri-list'] : [])];
+    const getData = (format: string) => (format === 'text/uri-list' ? uri : '');
+    return Object.assign(
+      new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }),
+      {
+        [key]: { files, types, getData, dropEffect: 'none' },
+      },
+    );
   }
 
   const space = (type: string) =>
@@ -80,5 +131,120 @@ describe('EditorPage', () => {
     expect(Konva.stages).toHaveLength(0);
     expect(view.querySelector('canvas')).toBeNull();
     expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  describe('pictures', () => {
+    it('lands a dropped picture under the cursor after zooming', async () => {
+      const { button, view, store, settle } = await setup();
+      button('Zoom in').click();
+      view.dispatchEvent(transferEvent('drop', { files: [picture()], x: 300, y: 250 }));
+      await settle(1);
+      const { scale, x, y } = store.view();
+      const center = centerOf(store.board().items[0]);
+      expect(center.x * scale + x).toBeCloseTo(300);
+      expect(center.y * scale + y).toBeCloseTo(250);
+      expect(save.mock.calls[0][0].source).toBe('upload');
+    });
+
+    it('puts a drop beside the board, or a paste, in the middle', async () => {
+      const { element, store, settle } = await setup();
+      element
+        .querySelector('aside')!
+        .dispatchEvent(transferEvent('drop', { files: [picture()], x: 5, y: 5 }));
+      await settle(1);
+      expect(centerOf(store.board().items[0])).toEqual({ x: 800, y: 600 });
+
+      document.body.dispatchEvent(
+        transferEvent('paste', { files: [picture()], key: 'clipboardData' }),
+      );
+      await settle(2);
+      expect(centerOf(store.board().items[1])).not.toEqual({ x: 800, y: 600 });
+      expect(save.mock.calls[1][0].source).toBe('paste');
+    });
+
+    it('never lets the browser open a dropped file, even outside the editor', async () => {
+      const { store } = await setup();
+      const over = transferEvent('dragover', { files: [picture()] });
+      const drop = transferEvent('drop', { files: [picture()] });
+      document.body.dispatchEvent(over);
+      document.body.dispatchEvent(drop);
+      expect(over.defaultPrevented && drop.defaultPrevented).toBe(true);
+      expect(store.placeholders()).toHaveLength(0);
+    });
+
+    it('explains what to do with a picture from another website', async () => {
+      const { view, store } = await setup();
+      const show = vi.spyOn(TestBed.inject(Toaster), 'show');
+      view.dispatchEvent(
+        transferEvent('drop', { files: [picture()], uri: 'https://example.com/a.png' }),
+      );
+      expect(show).toHaveBeenCalledWith(pictureMessages.webPicture);
+      expect(store.placeholders()).toHaveLength(0);
+    });
+
+    it('shows the drop message only while files are over the editor', async () => {
+      const { fixture, view } = await setup();
+      const files = [picture()];
+      expect(view.textContent).toContain('Drop pictures here');
+      view.dispatchEvent(transferEvent('dragenter', { files }));
+      await fixture.whenStable();
+      expect(view.textContent).toContain("Drop it like it's washi");
+
+      const surface = view.querySelector('.surface')!;
+      surface.dispatchEvent(transferEvent('dragenter', { files }));
+      view.dispatchEvent(transferEvent('dragleave', { files }));
+      await fixture.whenStable();
+      expect(view.textContent).toContain("Drop it like it's washi");
+
+      surface.dispatchEvent(transferEvent('dragleave', { files }));
+      await fixture.whenStable();
+      expect(view.textContent).not.toContain("Drop it like it's washi");
+    });
+
+    it('keeps a loaded picture reachable by the pointer', async () => {
+      const { view, stage, settle } = await setup();
+      view.dispatchEvent(transferEvent('drop', { files: [picture()], x: 300, y: 250 }));
+      await settle(1);
+      const image = stage.findOne<Konva.Image>('Image')!;
+      await vi.waitFor(() => expect(image.image()).toBeDefined());
+      expect(image.fill()).toBeUndefined();
+      expect(image.fillEnabled()).toBe(true);
+    });
+
+    it('handles shortcuts, except in a text field', async () => {
+      const { element, view, store, settle } = await setup();
+      view.dispatchEvent(transferEvent('drop', { files: [picture()], x: 300, y: 250 }));
+      await settle(1);
+      const press = (
+        key: string,
+        init: KeyboardEventInit = {},
+        target: Element = document.body,
+      ) => {
+        const event = new KeyboardEvent('keydown', {
+          key,
+          bubbles: true,
+          cancelable: true,
+          ...init,
+        });
+        target.dispatchEvent(event);
+        return event;
+      };
+      const field = document.createElement('input');
+      element.append(field);
+      press('Backspace', {}, field);
+      expect(store.board().items).toHaveLength(1);
+
+      const { x } = store.board().items[0];
+      press('ArrowRight', { shiftKey: true });
+      expect(store.board().items[0].x).toBeCloseTo(x + 10);
+      press('d', { metaKey: true });
+      press('d', { metaKey: true, repeat: true });
+      expect(store.board().items).toHaveLength(2);
+      press('Delete');
+      expect(store.board().items).toHaveLength(1);
+      // Nothing is selected now, but the browser must still not bookmark the page.
+      expect(press('d', { ctrlKey: true }).defaultPrevented).toBe(true);
+      expect(press('ArrowDown').defaultPrevented).toBe(false);
+    });
   });
 });

@@ -1,8 +1,9 @@
 <div class="stage">
-  <app-board-view />
+  <app-board-view [filesOver]="filesOver()" />
   <app-zoom-controls />
 </div>
 <aside>
   <h1>{{ store.board().name }}</h1>
+  <app-add-pictures />
   <app-background-picker />
 </aside>
