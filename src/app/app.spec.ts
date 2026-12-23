@@ -16,7 +16,7 @@ describe('App', () => {
   it('shows the app name', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector('.wordmark').textContent).toBe('washiwishy');
+    expect(fixture.nativeElement.querySelector('.logo img').alt).toBe('washiwishy');
   });
 
   it.each([
