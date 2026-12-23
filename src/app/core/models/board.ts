@@ -1,4 +1,4 @@
-/** Same shape polygon-clipping uses: polygons, each a list of rings, each a list of [x, y]. */
+/** Polygons, each a list of rings, each a list of [x, y]. After the first ring, the rest are holes. */
 export type MultiPolygon = [number, number][][][];
 
 export type BoardPreset = 'portrait' | 'landscape' | 'square';

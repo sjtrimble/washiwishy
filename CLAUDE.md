@@ -72,7 +72,7 @@ The `src/styles` structure is based on [How to Structure SCSS in an Angular App]
 | Framework | Latest stable Angular (22 or newer), standalone, signals, SCSS | Current defaults, no legacy patterns |
 | Board rendering | Konva, wrapped in our own service | Has drag, resize, rotate, layers and clipping. Using it directly avoids waiting on an Angular wrapper to support each new Angular version |
 | Cropping | Non-destructive shapes over the original image | Allows undo and repeat cuts, and keeps full resolution for print |
-| Shape math | `polygon-clipping` (or a maintained equivalent) | Cutout = intersection, scrap = difference |
+| Shape math | `clipper2-ts`, pinned to an exact version | Cutout = intersection, scrap = difference. `polygon-clipping` is no longer maintained and crashed on some cuts |
 | Local saving | IndexedDB | Handles image files. localStorage is too small |
 | Backend | Supabase (database, auth, storage, functions) | One service covers all four |
 | Payments | Stripe Checkout | Card details never touch the app |

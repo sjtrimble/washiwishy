@@ -23,6 +23,13 @@ describe('shortcuts', () => {
     expect(press({ key: '?', code: 'Slash', shiftKey: true })).toEqual({ action: 'help' });
   });
 
+  it('picks up the lasso with L alone', () => {
+    expect(press({ key: 'l' })).toEqual({ action: 'lasso' });
+    expect(press({ key: 'L' })).toEqual({ action: 'lasso' });
+    expect(press({ key: 'L', shiftKey: true })).toBeNull();
+    expect(press({ key: 'l', metaKey: true })).toBeNull();
+  });
+
   it('writes keys the way each system does', () => {
     expect(comboLabel(['Mod', 'Shift', ']'], true)).toBe('⌘ ⇧ ]');
     expect(comboLabel(['Mod', 'Shift', ']'], false)).toBe('Ctrl + Shift + ]');

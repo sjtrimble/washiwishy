@@ -1,8 +1,9 @@
 import { Injectable, computed, signal } from '@angular/core';
 
-import { Background, Board, BoardItem, TapeItem } from '../../core/models/board';
+import { Background, Board, BoardItem, ImageItem, TapeItem } from '../../core/models/board';
 import { Gesture, History, record, redo, startHistory, undo } from './history';
-import { Placement, duplicatesOf, moveItems, placeItems } from './items';
+import { Placement, duplicatesOf, moveItems, newId, placeItems } from './items';
+import { CutProblem, cutWithLasso } from './lasso';
 import { LayerMove, canReorder, reorder } from './layers';
 import { SAMPLE_BOARD } from './sample-board';
 import {
@@ -35,6 +36,9 @@ export class EditorStore {
 
   private readonly selectedIds = signal<readonly string[]>([]);
   private readonly tapeInHand = signal<string | null>(null);
+  private readonly lassoInHand = signal(false);
+  /** The two parts of the latest cut, until something else is selected. */
+  private readonly lastCut = signal<{ cutoutId: string; scrapId: string } | null>(null);
   private readonly placeholderState = signal<readonly Placeholder[]>([]);
 
   readonly board = computed(() => this.history().present);
@@ -48,6 +52,20 @@ export class EditorStore {
   readonly selection = this.selectedIds.asReadonly();
   /** Design id of the tape that the next drag lays down. null means none. Not part of the board. */
   readonly tape = this.tapeInHand.asReadonly();
+  /** The one selected picture, or null. Only this can be cut. */
+  readonly cuttable = computed<ImageItem | null>(() => {
+    const [id, ...others] = this.selection();
+    const item = this.board().items.find((candidate) => candidate.id === id);
+    return item?.kind === 'image' && others.length === 0 ? item : null;
+  });
+  /** The picture the lasso is cutting. null means the lasso is not in use. */
+  readonly lassoTarget = computed(() => (this.lassoInHand() ? this.cuttable() : null));
+  /** The scrap that can be deleted or cut further, right after a cut. */
+  readonly freshScrapId = computed(() => {
+    const scrapId = this.lastCut()?.scrapId;
+    const exists = this.board().items.some(({ id }) => id === scrapId);
+    return scrapId !== undefined && exists && this.lassoTarget() === null ? scrapId : null;
+  });
   readonly placeholders = this.placeholderState.asReadonly();
 
   /** Pass the same gesture for every color of one visit to the color picker. */
@@ -66,8 +84,58 @@ export class EditorStore {
     this.travel(redo);
   }
 
+  /** Puts the lasso away too, because it belongs to the picture that was selected. */
   select(ids: readonly string[]): void {
     this.selectedIds.set(ids);
+    this.lassoInHand.set(false);
+    const cut = this.lastCut();
+    if (cut && !ids.some((id) => id === cut.cutoutId || id === cut.scrapId)) {
+      this.lastCut.set(null);
+    }
+  }
+
+  /** Does nothing unless exactly one picture is selected. */
+  startLasso(): void {
+    this.lassoInHand.set(this.cuttable() !== null);
+  }
+
+  stopLasso(): void {
+    this.lassoInHand.set(false);
+  }
+
+  /** Splits the picture, selects the cutout and puts the lasso away. Says why if it cannot. */
+  cutAlong(line: readonly Point[]): CutProblem | null {
+    const target = this.lassoTarget();
+    if (!target) {
+      return null;
+    }
+    const cut = cutWithLasso(target, line, this.view().scale, newId());
+    if (cut.problem) {
+      return cut.problem;
+    }
+    const { cutout, scrap } = cut;
+    this.changeItems((items) =>
+      items.flatMap((item) => (item === target ? [scrap, cutout] : [item])),
+    );
+    this.select([cutout.id]);
+    this.lastCut.set({ cutoutId: cutout.id, scrapId: scrap.id });
+    return null;
+  }
+
+  deleteFreshScrap(): void {
+    const scrapId = this.freshScrapId();
+    if (scrapId !== null) {
+      this.changeItems((items) => items.filter(({ id }) => id !== scrapId));
+      this.select(this.selection().filter((id) => id !== scrapId));
+    }
+  }
+
+  cutFreshScrap(): void {
+    const scrapId = this.freshScrapId();
+    if (scrapId !== null) {
+      this.select([scrapId]);
+      this.startLasso();
+    }
   }
 
   /** Clears the selection too, so keys cannot change items while tape is being laid. */

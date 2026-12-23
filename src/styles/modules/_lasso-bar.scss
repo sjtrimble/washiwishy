@@ -1,0 +1,29 @@
+app-lasso-bar {
+  // Just above the toolbar. Lets the pointer through to the board around it.
+  position: absolute;
+  right: var(--space-4);
+  bottom: calc(var(--space-4) + var(--control-size) + var(--space-3));
+  left: var(--space-4);
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+
+  .card {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+    font-size: var(--text-sm);
+  }
+
+  span.card {
+    padding: var(--space-2) var(--space-4);
+  }
+
+  button {
+    pointer-events: auto;
+  }
+}

@@ -1,4 +1,4 @@
-import { BoardItem } from '../../core/models/board';
+import { BoardItem, MultiPolygon } from '../../core/models/board';
 import {
   centerOf,
   cornersOf,
@@ -41,6 +41,27 @@ describe('items', () => {
     expect(bottomRight.x).toBeCloseTo(50);
     expect(centerOf(turned).x).toBeCloseTo(75);
     expect(centerOf(turned).y).toBeCloseTo(150);
+  });
+
+  it('goes by the visible part of a cut picture', () => {
+    const region: MultiPolygon = [
+      [
+        [
+          [0.8, 0],
+          [1, 0],
+          [1, 0.4],
+          [0.8, 0.4],
+        ],
+      ],
+    ];
+    const cut = item('a', 100, 100, { region });
+    expect(centerOf(cut)).toEqual({ x: 190, y: 110 });
+    expect(idsTouching([cut], { x: 100, y: 100, width: 50, height: 50 }, board)).toEqual([]);
+    expect(idsTouching([cut], { x: 170, y: 100, width: 50, height: 5 }, board)).toEqual(['a']);
+    // The part that shows reaches the left edge, though the picture's own corner is beyond it.
+    const [moved] = moveItems([cut], ['a'], -9999, 0, board);
+    expect(moved.x).toBe(-90);
+    expect(centerOf(moved).x).toBe(0);
   });
 
   it('scales large pictures down and tiny ones up, keeping their shape', () => {

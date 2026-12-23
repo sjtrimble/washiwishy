@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import Konva from 'konva';
 
+import { ImageItem } from '../../core/models/board';
 import { AssetLibrary } from '../../core/services/asset-library';
 import { Toaster } from '../../core/services/toaster';
 import { EditorPage } from './editor-page';
 import { centerOf } from './items';
+import { CUT_MESSAGES } from './lasso';
 import { pictureMessages } from './picture-files';
 import { PictureReader } from './picture-reader';
 
@@ -408,6 +410,95 @@ describe('EditorPage', () => {
         const [strip] = store.board().items;
         expect(strip.width).toBeCloseTo(800);
         expect(strip.height).toBe(56);
+      });
+    });
+
+    describe('lasso', () => {
+      const pointer = (type: string, clientX: number, clientY: number, pointerId = 1) =>
+        new PointerEvent(type, { pointerId, button: 0, bubbles: true, clientX, clientY });
+
+      async function setupLasso() {
+        const page = await setup();
+        const { view, fixture, stage, store, settle } = page;
+        view.dispatchEvent(transferEvent('drop', { files: [picture()], x: 500, y: 400 }));
+        await settle(1);
+        const press = async (key: string) => {
+          document.body.dispatchEvent(
+            new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+          );
+          await fixture.whenStable();
+        };
+        const [center] = store.board().items.map(centerOf);
+        const { scale, x, y } = store.view();
+        /** Draws a square around the middle of the picture, without letting go. */
+        const draw = (half: number) => {
+          const [cx, cy] = [center.x * scale + x, center.y * scale + y];
+          stage.fire('pointerdown', { evt: pointer('pointerdown', cx - half, cy - half) });
+          window.dispatchEvent(pointer('pointermove', cx + half, cy - half));
+          window.dispatchEvent(pointer('pointermove', cx + half, cy + half));
+          window.dispatchEvent(pointer('pointermove', cx - half, cy + half));
+        };
+        const release = async () => {
+          window.dispatchEvent(pointer('pointerup', 0, 0));
+          await fixture.whenStable();
+        };
+        return { ...page, press, draw, release };
+      }
+
+      it('cuts a hole in the picture and offers what to do with the scrap', async () => {
+        const { element, fixture, stage, store, press, draw, release } = await setupLasso();
+        await press('l');
+        expect(element.textContent).toContain('Draw around the part');
+        expect(stage.findOne<Konva.Transformer>('Transformer')!.visible()).toBe(false);
+        expect(stage.findOne<Konva.Rect>('Rect')!.opacity()).toBeLessThan(1);
+        draw(30);
+        await release();
+
+        const [scrap, cutout] = store.board().items as ImageItem[];
+        expect(scrap.region![0]).toHaveLength(2);
+        expect(cutout.region![0]).toHaveLength(1);
+        const { scale } = store.view();
+        const box = stage.findOne(`#${cutout.id}`)!.getClientRect({ skipTransform: true });
+        // Tidying the line may move each side by a screen pixel.
+        expect(Math.abs(box.width * scale - 60)).toBeLessThanOrEqual(2);
+        expect(Math.abs(box.height * scale - 60)).toBeLessThanOrEqual(2);
+        expect(stage.findOne<Konva.Rect>('Rect')!.opacity()).toBe(1);
+
+        const button = [...element.querySelectorAll('button')].find((candidate) =>
+          candidate.textContent!.includes('Delete scrap'),
+        )!;
+        button.click();
+        await fixture.whenStable();
+        expect(store.board().items).toEqual([cutout]);
+        expect(element.textContent).not.toContain('Delete scrap');
+      });
+
+      it('cancels the line with Escape first, and then the lasso', async () => {
+        const { store, press, draw, release } = await setupLasso();
+        await press('l');
+        draw(30);
+        await press('Escape');
+        await release();
+        expect(store.board().items).toHaveLength(1);
+        expect(store.lassoTarget()).not.toBeNull();
+        await press('Escape');
+        expect(store.lassoTarget()).toBeNull();
+        expect(store.selection()).toHaveLength(1);
+      });
+
+      it('explains itself without a picture or after a tiny shape, but not after a click', async () => {
+        const { store, press, draw, release } = await setupLasso();
+        const show = vi.spyOn(TestBed.inject(Toaster), 'show');
+        await press('l');
+        draw(0);
+        await release();
+        expect(show).not.toHaveBeenCalled();
+        draw(4);
+        await release();
+        expect(show).toHaveBeenLastCalledWith(CUT_MESSAGES.tiny);
+        store.select([]);
+        await press('l');
+        expect(show).toHaveBeenLastCalledWith(expect.stringContaining('Select one picture'));
       });
     });
 

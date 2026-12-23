@@ -47,6 +47,11 @@ app-board-view {
     touch-action: none;
   }
 
+  &.cutting {
+    cursor: crosshair;
+    touch-action: none;
+  }
+
   &.can-pan {
     cursor: grab;
     touch-action: none;

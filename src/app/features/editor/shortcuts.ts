@@ -3,7 +3,7 @@
 import { LayerMove } from './layers';
 
 export type Shortcut =
-  | { action: 'remove' | 'duplicate' | 'deselect' | 'undo' | 'redo' | 'help' }
+  | { action: 'remove' | 'duplicate' | 'deselect' | 'undo' | 'redo' | 'lasso' | 'help' }
   | { action: 'layer'; move: LayerMove }
   | { action: 'nudge'; dx: number; dy: number };
 
@@ -53,6 +53,10 @@ export function shortcutFor(
     return { action: 'nudge', dx: arrow[0] * distance, dy: arrow[1] * distance };
   }
   switch (event.key) {
+    // Capital with Caps Lock on.
+    case 'l':
+    case 'L':
+      return event.shiftKey ? null : { action: 'lasso' };
     case 'Delete':
     case 'Backspace':
       return { action: 'remove' };
@@ -125,11 +129,12 @@ export const SHORTCUT_GROUPS: readonly { heading: string; shortcuts: readonly Sh
           ['Ctrl', 'Y'],
         ],
       },
+      { label: 'Lasso the selected picture', combos: [['L']] },
       { label: 'Duplicate', combos: [['Mod', 'D']] },
       { label: 'Delete', combos: [['Delete'], ['Backspace']] },
       { label: 'Nudge', combos: [['Arrow keys']] },
       { label: 'Nudge further', combos: [['Shift', 'Arrow keys']] },
-      { label: 'Deselect, or put tape away', combos: [['Esc']] },
+      { label: 'Deselect, or put a tool away', combos: [['Esc']] },
     ],
   },
   { heading: 'Layers', shortcuts: LAYER_ACTIONS },

@@ -8,6 +8,8 @@ import { BoardView } from './board-view';
 import { EditorStore } from './editor-store';
 import { Gesture } from './history';
 import { HistoryControls } from './history-controls';
+import { LassoBar } from './lasso-bar';
+import { LassoButton } from './lasso-button';
 import { LayerMenu } from './layer-menu';
 import { isWebPicture, pictureMessages } from './picture-files';
 import { PictureImporter } from './picture-importer';
@@ -27,6 +29,8 @@ import { ZoomControls } from './zoom-controls';
     BackgroundPicker,
     BoardView,
     HistoryControls,
+    LassoBar,
+    LassoButton,
     LayerMenu,
     ShortcutsDialog,
     TapeTray,
@@ -132,6 +136,21 @@ export class EditorPage {
       }
       return;
     }
+    if (shortcut.action === 'lasso') {
+      event.preventDefault();
+      if (!event.repeat && !this.canvas.isItemInHand()) {
+        this.toggleLasso();
+      }
+      return;
+    }
+    if (shortcut.action === 'deselect' && this.store.lassoTarget() !== null) {
+      event.preventDefault();
+      // The first press drops the line being drawn, the next one the lasso.
+      if (!this.canvas.cancelDrawing()) {
+        this.store.stopLasso();
+      }
+      return;
+    }
     if (shortcut.action === 'deselect' && this.store.tape() !== null) {
       event.preventDefault();
       this.store.pickTape(null);
@@ -156,6 +175,16 @@ export class EditorPage {
       case 'duplicate':
         // Holding the keys down should not fill the board with copies.
         return event.repeat ? undefined : this.store.duplicateSelected();
+    }
+  }
+
+  private toggleLasso(): void {
+    if (this.store.lassoTarget()) {
+      this.store.stopLasso();
+    } else if (this.store.cuttable()) {
+      this.store.startLasso();
+    } else {
+      this.toaster.show('Select one picture first, then press L to cut it.');
     }
   }
 

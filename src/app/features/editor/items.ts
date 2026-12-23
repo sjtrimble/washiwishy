@@ -1,10 +1,14 @@
 /** Pure math and list changes for the things on a board. All positions are in board units. */
 
-import { BaseItem, BoardItem } from '../../core/models/board';
+import { BaseItem, BoardItem, MultiPolygon } from '../../core/models/board';
+import { regionBounds } from './regions';
 import { Point, Rect, Size, clamp } from './viewport';
 
 /** The part of an item that moving, resizing and rotating can change. */
 export type Placement = Pick<BaseItem, 'id' | 'x' | 'y' | 'width' | 'height' | 'rotation'>;
+
+/** What it takes to know where an item can be seen. A cut picture has a region. */
+type Visible = Omit<Placement, 'id'> & { region?: MultiPolygon | null };
 
 /** New pictures take up at most this share of the board, leaving room for others. */
 const MAX_SHARE = 0.5;
@@ -23,27 +27,34 @@ export function newId(): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function rotated({ x, y }: Point, degrees: number): Point {
+export function rotated({ x, y }: Point, degrees: number): Point {
   const radians = (degrees * Math.PI) / 180;
   const cos = Math.cos(radians);
   const sin = Math.sin(radians);
   return { x: x * cos - y * sin, y: x * sin + y * cos };
 }
 
-/** The four corners as they appear on the board. */
-export function cornersOf({ x, y, width, height, rotation }: Omit<Placement, 'id'>): Point[] {
+/** The corners, on the board, of the box around the visible part of an item. */
+export function cornersOf(item: Visible): Point[] {
+  const { x, y, width, height, rotation } = item;
+  const visible = regionBounds(item.region ?? null);
+  const left = visible.x * width;
+  const top = visible.y * height;
+  const right = left + visible.width * width;
+  const bottom = top + visible.height * height;
   return [
-    { x: 0, y: 0 },
-    { x: width, y: 0 },
-    { x: width, y: height },
-    { x: 0, y: height },
+    { x: left, y: top },
+    { x: right, y: top },
+    { x: right, y: bottom },
+    { x: left, y: bottom },
   ].map((corner) => {
     const turned = rotated(corner, rotation);
     return { x: x + turned.x, y: y + turned.y };
   });
 }
 
-export function centerOf(item: Placement): Point {
+/** The middle of the visible part. */
+export function centerOf(item: Visible): Point {
   const [a, , c] = cornersOf(item);
   return { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 };
 }
@@ -125,7 +136,7 @@ export function placeItems(
 }
 
 /** Shifts an item just enough that it can still be grabbed. */
-export function keepCenterOnBoard<T extends Placement>(item: T, board: Size): T {
+export function keepCenterOnBoard<T extends Visible>(item: T, board: Size): T {
   const center = centerOf(item);
   return {
     ...item,

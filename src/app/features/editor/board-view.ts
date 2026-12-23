@@ -28,6 +28,7 @@ const CONTROLS = 'input, button, a, dialog';
   host: {
     '[class.can-pan]': 'spaceHeld()',
     '[class.laying-tape]': 'store.tape() !== null',
+    '[class.cutting]': 'store.lassoTarget() !== null',
     '[style.--tape-cursor]': 'tapeCursor()',
     '[class.panning]': 'panning()',
     '(pointerenter)': 'hovered = true',
