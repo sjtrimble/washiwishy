@@ -25,16 +25,21 @@ export class PictureImporter {
 
   /**
    * Adds every file that works in one board change, and explains the ones that do not.
-   * Without a point, pictures go to the middle of the visible board.
+   * Without a point, pictures go to the middle of the visible board. Drops land exactly on the
+   * point. Pastes step aside when a picture is already there, because the pointer may not move.
    */
   async addFiles(
     files: readonly File[],
     source: 'upload' | 'paste',
-    point: Point = this.freeCenter(),
+    target?: Point,
   ): Promise<void> {
     if (files.length === 0) {
       return;
     }
+    const point =
+      target && source === 'upload'
+        ? target
+        : this.freeSpotNear(target ?? this.store.visibleCenter());
     const board = this.store.board();
     const placeholders = fanCenters(point, files.length, board).map((center) => ({
       id: newId(),
@@ -98,12 +103,12 @@ export class PictureImporter {
     }));
   }
 
-  private freeCenter(): Point {
+  private freeSpotNear(start: Point): Point {
     const taken = [
       ...this.store.board().items.map(centerOf),
       ...this.store.placeholders().map(({ center }) => center),
     ];
-    return freeSpot(this.store.visibleCenter(), taken, this.store.board());
+    return freeSpot(start, taken, this.store.board());
   }
 
   private report(problems: readonly string[]): void {

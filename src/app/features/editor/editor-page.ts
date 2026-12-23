@@ -159,13 +159,13 @@ export class EditorPage implements OnInit {
     const files = [...(event.clipboardData?.files ?? [])];
     if (files.length > 0 && !isTextEntry(event.target)) {
       event.preventDefault();
-      void this.importer.addFiles(files, 'paste');
+      void this.importer.addFiles(files, 'paste', this.boardView().hoveredPoint() ?? undefined);
       return;
     }
     const ours = this.copyId !== null && event.clipboardData?.getData(COPIED_ITEMS) === this.copyId;
     if (ours && this.boardHasKeys(event) && !this.canvas.isItemInHand()) {
       event.preventDefault();
-      this.store.pasteCopied();
+      this.store.pasteCopied(this.boardView().hoveredPoint() ?? undefined);
     }
   }
 

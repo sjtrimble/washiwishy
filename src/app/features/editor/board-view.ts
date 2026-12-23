@@ -39,8 +39,8 @@ interface PinchEvent extends Event {
     '[class.cutting]': 'store.cutTarget() !== null',
     '[style.--tape-cursor]': 'tapeCursor()',
     '[class.panning]': 'panning()',
-    '(pointerenter)': 'hovered = true',
-    '(pointerleave)': 'hovered = false',
+    '(pointerenter)': 'hoveredAt = $event',
+    '(pointerleave)': 'hoveredAt = null',
     '(pointerdown)': 'startPan($event)',
     '(pointermove)': 'pan($event)',
     '(pointerup)': 'endPan($event)',
@@ -72,7 +72,8 @@ export class BoardView {
   });
   protected readonly spaceHeld = signal(false);
   protected readonly panning = signal(false);
-  protected hovered = false;
+  /** Where the pointer is in the window, while it is over this view. */
+  protected hoveredAt: Pick<PointerEvent, 'clientX' | 'clientY'> | null = null;
   private pinchScale = 1;
   private pointer: { id: number; x: number; y: number } | null = null;
 
@@ -97,6 +98,11 @@ export class BoardView {
     const onBoard =
       x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height;
     return onBoard ? toBoardPoint(this.store.view(), { x, y }) : null;
+  }
+
+  /** The board point under the pointer, or null when the pointer is not on the board. */
+  hoveredPoint(): Point | null {
+    return this.hoveredAt && this.boardPointAt(this.hoveredAt.clientX, this.hoveredAt.clientY);
   }
 
   /** Without Ctrl or Cmd, scrolling is left to the browser. */
@@ -140,7 +146,7 @@ export class BoardView {
     }
     const target = event.target instanceof Element ? event.target : null;
     // Space also presses a focused button. Over the board it means pan, elsewhere it does not.
-    if (!this.hovered && !this.spaceHeld() && target?.closest(CONTROLS)) {
+    if (!this.hoveredAt && !this.spaceHeld() && target?.closest(CONTROLS)) {
       return;
     }
     event.preventDefault();
@@ -166,6 +172,7 @@ export class BoardView {
   }
 
   protected pan(event: PointerEvent): void {
+    this.hoveredAt = event;
     if (this.pointer?.id !== event.pointerId) {
       return;
     }

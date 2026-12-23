@@ -188,6 +188,27 @@ export function duplicatesOf(
   );
 }
 
+/**
+ * Copies centered on a point as a group, keeping their arrangement. They step aside when the first
+ * would land exactly on another item, so repeated pastes do not stack.
+ */
+export function copiesAt(
+  copied: readonly BoardItem[],
+  point: Point,
+  existing: readonly BoardItem[],
+  board: Size,
+): BoardItem[] {
+  const ids = copied.map(({ id }) => id);
+  const corners = copied.flatMap(cornersOf);
+  const middle = (positions: number[]) => (Math.min(...positions) + Math.max(...positions)) / 2;
+  const dx = point.x - middle(corners.map(({ x }) => x));
+  const dy = point.y - middle(corners.map(({ y }) => y));
+  const moved = moveItems(copied, ids, dx, dy, board);
+  const start = centerOf(moved[0]);
+  const spot = freeSpot(start, existing.map(centerOf), board);
+  return copiesOf(moveItems(moved, ids, spot.x - start.x, spot.y - start.y, board), ids);
+}
+
 export function rectBetween(a: Point, b: Point): Rect {
   return {
     x: Math.min(a.x, b.x),

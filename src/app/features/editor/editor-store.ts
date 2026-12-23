@@ -15,6 +15,7 @@ import {
 import { Gesture, History, record, redo, startHistory, undo } from './history';
 import {
   Placement,
+  copiesAt,
   copiesOf,
   duplicatesOf,
   keepCenterOnBoard,
@@ -243,7 +244,7 @@ export class EditorStore {
     this.placeholderState.update((current) => [...current, ...placeholders]);
   }
 
-  /** Puts the finished pictures on top and selects them, as one board change. */
+  /** Puts the finished pictures on top, as one board change. */
   replacePlaceholders(placeholders: readonly Placeholder[], items: readonly BoardItem[]): void {
     this.placeholderState.update((current) =>
       current.filter((placeholder) => !placeholders.includes(placeholder)),
@@ -300,8 +301,11 @@ export class EditorStore {
     this.copied = this.selectedItems();
   }
 
-  /** In the same place if that is free, such as after a cut. Otherwise a step further each time. */
-  pasteCopied(): void {
+  /**
+   * Centered on the point. Without one, in the same place if that is free, such as after a cut,
+   * and otherwise a step further each time.
+   */
+  pasteCopied(point?: Point): void {
     const [first] = this.copied;
     if (!first) {
       return;
@@ -309,8 +313,9 @@ export class EditorStore {
     const board = this.board();
     const ids = this.copied.map(({ id }) => id);
     const taken = board.items.some(({ x, y }) => x === first.x && y === first.y);
-    const pasted = taken ? duplicatesOf(this.copied, ids, board) : copiesOf(this.copied, ids);
-    this.pickTape(null);
+    const inPlace = () =>
+      taken ? duplicatesOf(this.copied, ids, board) : copiesOf(this.copied, ids);
+    const pasted = point ? copiesAt(this.copied, point, board.items, board) : inPlace();
     this.addItems(pasted);
     this.copied = pasted;
   }
@@ -355,10 +360,13 @@ export class EditorStore {
     this.customView.set(panView(this.view(), dx, dy, this.board(), this.viewport()));
   }
 
+  /** Selects what was added, unless tape is in hand. See pickTape. */
   private addItems(added: readonly BoardItem[]): void {
     if (added.length > 0) {
       this.changeItems((items) => [...items, ...added]);
-      this.select(added.map((item) => item.id));
+      if (this.tape() === null) {
+        this.select(added.map((item) => item.id));
+      }
     }
   }
 

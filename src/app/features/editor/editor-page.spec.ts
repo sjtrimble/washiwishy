@@ -171,6 +171,49 @@ describe('EditorPage', () => {
       expect(save.mock.calls[1][0].source).toBe('paste');
     });
 
+    it('pastes at the pointer after zooming, without stacking, and in the middle once it leaves', async () => {
+      const { button, view, store, settle } = await setup();
+      const paste = () =>
+        document.body.dispatchEvent(
+          transferEvent('paste', { files: [picture()], key: 'clipboardData' }),
+        );
+      button('Zoom in').click();
+      view.dispatchEvent(new PointerEvent('pointerenter', { clientX: 10, clientY: 10 }));
+      view.dispatchEvent(new PointerEvent('pointermove', { clientX: 300, clientY: 250 }));
+      paste();
+      await settle(1);
+      const { scale, x, y } = store.view();
+      const first = centerOf(store.board().items[0]);
+      expect(first.x * scale + x).toBeCloseTo(300);
+      expect(first.y * scale + y).toBeCloseTo(250);
+
+      paste();
+      await settle(2);
+      const second = centerOf(store.board().items[1]);
+      expect(second.x).toBeCloseTo(first.x + 40);
+      expect(second.y).toBeCloseTo(first.y + 40);
+
+      view.dispatchEvent(new PointerEvent('pointerleave'));
+      const middle = store.visibleCenter();
+      paste();
+      await settle(3);
+      const third = centerOf(store.board().items[2]);
+      expect(third.x).toBeCloseTo(middle.x);
+      expect(third.y).toBeCloseTo(middle.y);
+    });
+
+    it('keeps the tape in hand when a picture is pasted', async () => {
+      const { store, settle } = await setup();
+      store.pickTape('black');
+      document.body.dispatchEvent(
+        transferEvent('paste', { files: [picture()], key: 'clipboardData' }),
+      );
+      await settle(1);
+      expect(store.tape()).toBe('black');
+      // Keys must not change the picture while tape is being laid.
+      expect(store.selection()).toEqual([]);
+    });
+
     it('never lets the browser open a dropped file, even outside the editor', async () => {
       const { store } = await setup();
       const over = transferEvent('dragover', { files: [picture()] });
@@ -314,6 +357,51 @@ describe('EditorPage', () => {
         store.undo();
         store.undo();
         expect(store.board().items).toEqual([original]);
+      });
+
+      it('pastes copied items at the pointer, without stacking, as one undo step each', async () => {
+        const { view, store, clipboard } = await setupPicture();
+        const [original] = store.board().items;
+        clipboard('copy');
+        view.dispatchEvent(new PointerEvent('pointermove', { clientX: 300, clientY: 250 }));
+        clipboard('paste');
+        const { scale, x, y } = store.view();
+        const first = centerOf(store.board().items[1]);
+        expect(first.x * scale + x).toBeCloseTo(300);
+        expect(first.y * scale + y).toBeCloseTo(250);
+        clipboard('paste');
+        const second = centerOf(store.board().items[2]);
+        expect(second.x).toBeCloseTo(first.x + 40);
+        expect(second.y).toBeCloseTo(first.y + 40);
+        store.undo();
+        store.undo();
+        expect(store.board().items).toEqual([original]);
+      });
+
+      it('keeps the arrangement of several items pasted at the pointer', async () => {
+        const { view, store, clipboard } = await setupPicture();
+        store.copyItemsTo([store.board().items[0].id], 100, 60);
+        store.selectAll();
+        clipboard('copy');
+        view.dispatchEvent(new PointerEvent('pointermove', { clientX: 400, clientY: 350 }));
+        clipboard('paste');
+        const point = view.getBoundingClientRect();
+        const { scale, x, y } = store.view();
+        const [a, b] = store.board().items.slice(2).map(centerOf);
+        expect(b.x - a.x).toBeCloseTo(100);
+        expect(b.y - a.y).toBeCloseTo(60);
+        expect(((a.x + b.x) / 2) * scale + x).toBeCloseTo(400 - point.left);
+        expect(((a.y + b.y) / 2) * scale + y).toBeCloseTo(350 - point.top);
+      });
+
+      it('keeps the tape in hand when copied items are pasted', async () => {
+        const { store, clipboard } = await setupPicture();
+        clipboard('copy');
+        store.pickTape('black');
+        clipboard('paste');
+        expect(store.board().items).toHaveLength(2);
+        expect(store.tape()).toBe('black');
+        expect(store.selection()).toEqual([]);
       });
 
       it('cuts, and pastes back in the same place', async () => {
