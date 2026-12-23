@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 
-import { Background, Board, BoardItem } from '../../core/models/board';
+import { Background, Board, BoardItem, TapeItem } from '../../core/models/board';
 import { Gesture, History, record, redo, startHistory, undo } from './history';
 import { Placement, duplicatesOf, moveItems, placeItems } from './items';
 import { LayerMove, canReorder, reorder } from './layers';
@@ -34,6 +34,7 @@ export class EditorStore {
   private readonly customView = signal<View | null>(null);
 
   private readonly selectedIds = signal<readonly string[]>([]);
+  private readonly tapeInHand = signal<string | null>(null);
   private readonly placeholderState = signal<readonly Placeholder[]>([]);
 
   readonly board = computed(() => this.history().present);
@@ -45,6 +46,8 @@ export class EditorStore {
   readonly visibleArea = computed(() => visibleBoard(this.view(), this.board(), this.viewport()));
   /** Ids of the selected items. Not part of the board. */
   readonly selection = this.selectedIds.asReadonly();
+  /** Design id of the tape that the next drag lays down. null means none. Not part of the board. */
+  readonly tape = this.tapeInHand.asReadonly();
   readonly placeholders = this.placeholderState.asReadonly();
 
   /** Pass the same gesture for every color of one visit to the color picker. */
@@ -65,6 +68,20 @@ export class EditorStore {
 
   select(ids: readonly string[]): void {
     this.selectedIds.set(ids);
+  }
+
+  /** Clears the selection too, so keys cannot change items while tape is being laid. */
+  pickTape(tapeId: string | null): void {
+    this.tapeInHand.set(tapeId);
+    if (tapeId !== null) {
+      this.select([]);
+    }
+  }
+
+  /** Lays the strip on top, selects it and puts the tape away. */
+  addTape(strip: TapeItem): void {
+    this.pickTape(null);
+    this.addItems([strip]);
   }
 
   showPlaceholders(placeholders: readonly Placeholder[]): void {

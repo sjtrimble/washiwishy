@@ -9,7 +9,7 @@
 >
   @if (filesOver()) {
     <p class="note">Drop it like it's washi</p>
-  } @else if (empty()) {
+  } @else if (empty() && !store.tape()) {
     <div class="note">
       <p>Drop pictures here</p>
       <app-add-pictures label="Browse pictures" />

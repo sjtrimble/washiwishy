@@ -126,7 +126,7 @@ interface ImageItem extends BaseItem {
 
 interface TapeItem extends BaseItem {
   kind: 'tape';
-  tapeId: 'violet-squiggle' | 'gray-check' | 'pink-floral' | 'black' | 'blue-clouds';
+  tapeId: string;         // a design in the tape registry, tape-designs.ts
 }
 
 type BoardItem = ImageItem | TapeItem;

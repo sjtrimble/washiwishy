@@ -42,6 +42,11 @@ app-board-view {
     pointer-events: auto;
   }
 
+  &.laying-tape {
+    cursor: var(--tape-cursor), crosshair;
+    touch-action: none;
+  }
+
   &.can-pan {
     cursor: grab;
     touch-action: none;

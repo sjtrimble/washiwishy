@@ -13,6 +13,7 @@ import { isWebPicture, pictureMessages } from './picture-files';
 import { PictureImporter } from './picture-importer';
 import { isTextEntry, shortcutFor } from './shortcuts';
 import { ShortcutsDialog } from './shortcuts-dialog';
+import { TapeTray } from './tape-tray';
 import { ZoomControls } from './zoom-controls';
 
 /**
@@ -28,6 +29,7 @@ import { ZoomControls } from './zoom-controls';
     HistoryControls,
     LayerMenu,
     ShortcutsDialog,
+    TapeTray,
     ZoomControls,
   ],
   providers: [EditorStore, BoardCanvas, PictureImporter],
@@ -128,6 +130,11 @@ export class EditorPage {
       if (!this.canvas.isItemInHand()) {
         this.store[shortcut.action]();
       }
+      return;
+    }
+    if (shortcut.action === 'deselect' && this.store.tape() !== null) {
+      event.preventDefault();
+      this.store.pickTape(null);
       return;
     }
     if (this.store.selection().length === 0) {

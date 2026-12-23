@@ -28,7 +28,7 @@ export const BACKGROUND_COLORS: readonly BackgroundColor[] = [
 ];
 
 /** Repeatable random numbers, so a pattern looks the same every time. */
-function seededRandom(seed: number): (min: number, max: number) => number {
+export function seededRandom(seed: number): (min: number, max: number) => number {
   let state = seed;
   return (min, max) => {
     state = (state + 0x6d2b79f5) | 0;
@@ -186,7 +186,7 @@ export function findPattern(id: string): BackgroundPattern | undefined {
   return BACKGROUND_PATTERNS.find((candidate) => candidate.id === id);
 }
 
-export function patternUrl({ svg }: BackgroundPattern): string {
+export function patternUrl({ svg }: { svg: string }): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 

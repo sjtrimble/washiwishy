@@ -1,0 +1,55 @@
+app-tape-tray {
+  .tapes {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-2);
+  }
+
+  button {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--color-ink);
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: var(--color-surface-sunken);
+  }
+
+  button[aria-pressed='true'] {
+    background: var(--color-accent-soft);
+    box-shadow: 0 0 0 2px var(--color-accent);
+  }
+
+  // On a wrapper, because the torn outline would cut the shadow off.
+  .shadow {
+    filter: drop-shadow(0 1px 1px var(--color-line-strong));
+  }
+
+  .strip {
+    display: block;
+    height: calc(var(--control-size) * 0.8);
+    background-size: auto 100%;
+  }
+
+  // Both hints share one spot, so picking a tape never moves the panels below.
+  .hint {
+    display: grid;
+    color: var(--color-ink-muted);
+    font-size: var(--text-sm);
+  }
+
+  .hint > span {
+    grid-area: 1 / 1;
+  }
+
+  .away {
+    visibility: hidden;
+  }
+}

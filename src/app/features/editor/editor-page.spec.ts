@@ -321,6 +321,96 @@ describe('EditorPage', () => {
       expect(store.board()).toBe(before);
     });
 
+    describe('tape', () => {
+      const pointer = (type: string, clientX: number, clientY: number) =>
+        new PointerEvent(type, { pointerId: 1, button: 0, bubbles: true, clientX, clientY });
+
+      async function setupTape() {
+        const page = await setup();
+        const { element, fixture, stage, store } = page;
+        const tapeButton = (name: string) =>
+          [...element.querySelectorAll<HTMLButtonElement>('app-tape-tray button')].find((button) =>
+            button.textContent!.includes(name),
+          )!;
+        const pick = async (name: string) => {
+          tapeButton(name).click();
+          await fixture.whenStable();
+        };
+        const drag = async (
+          from: [number, number],
+          to: [number, number],
+          release = 'pointerup',
+        ) => {
+          stage.fire('pointerdown', { evt: pointer('pointerdown', ...from) });
+          window.dispatchEvent(pointer('pointermove', ...to));
+          await fixture.whenStable();
+          const preview = stage.find('.tape').length;
+          window.dispatchEvent(pointer(release, ...to));
+          await fixture.whenStable();
+          return preview;
+        };
+        const { scale, x, y } = store.view();
+        const at = (boardX: number, boardY: number): [number, number] => [
+          boardX * scale + x,
+          boardY * scale + y,
+        ];
+        return { ...page, tapeButton, pick, drag, at };
+      }
+
+      it('lays the picked tape on top, selects it, and can undo it', async () => {
+        const { view, stage, store, settle, tapeButton, pick, drag, at } = await setupTape();
+        view.dispatchEvent(transferEvent('drop', { files: [picture()], x: 300, y: 250 }));
+        await settle(1);
+        await pick('Blue clouds');
+        expect(tapeButton('Blue clouds').getAttribute('aria-pressed')).toBe('true');
+        expect(store.selection()).toEqual([]);
+
+        expect(await drag(at(200, 300), at(600, 300))).toBe(1);
+        const [, strip] = store.board().items;
+        expect(strip).toMatchObject({ kind: 'tape', tapeId: 'blue-clouds', height: 56 });
+        expect(strip.width).toBeCloseTo(400);
+        expect(strip.y).toBeCloseTo(272);
+        expect(store.selection()).toEqual([strip.id]);
+        expect(store.tape()).toBeNull();
+        const transformer = stage.findOne<Konva.Transformer>('Transformer')!;
+        expect(transformer.enabledAnchors()).toEqual(['middle-left', 'middle-right']);
+
+        store.undo();
+        expect(store.board().items).toHaveLength(1);
+      });
+
+      it('lays nothing for a click, a cancelled drag or after Escape', async () => {
+        const { stage, store, pick, drag, at } = await setupTape();
+        await pick('Black');
+        await drag(at(200, 300), at(200, 300));
+        await drag(at(200, 300), at(600, 300), 'pointercancel');
+        expect(store.board().items).toHaveLength(0);
+        expect(stage.find('.tape')).toHaveLength(0);
+        expect(store.tape()).toBe('black');
+
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(store.tape()).toBeNull();
+        await drag(at(200, 300), at(600, 300));
+        expect(store.board().items).toHaveLength(0);
+      });
+
+      it('gets longer instead of stretching', async () => {
+        const { stage, store, pick, drag, at } = await setupTape();
+        await pick('Gray check');
+        await drag(at(200, 300), at(600, 300));
+        const node = stage.findOne<Konva.Shape>('.tape')!;
+        const transformer = stage.findOne<Konva.Transformer>('Transformer')!;
+        node.scaleX(2);
+        transformer.fire('transform');
+        expect(node.scaleX()).toBe(1);
+        expect(node.width()).toBeCloseTo(800);
+        transformer.fire('transformend');
+        const [strip] = store.board().items;
+        expect(strip.width).toBeCloseTo(800);
+        expect(strip.height).toBe(56);
+      });
+    });
+
     describe('layers', () => {
       async function setupThree() {
         const page = await setup();

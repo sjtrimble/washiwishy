@@ -129,7 +129,7 @@ export const SHORTCUT_GROUPS: readonly { heading: string; shortcuts: readonly Sh
       { label: 'Delete', combos: [['Delete'], ['Backspace']] },
       { label: 'Nudge', combos: [['Arrow keys']] },
       { label: 'Nudge further', combos: [['Shift', 'Arrow keys']] },
-      { label: 'Deselect', combos: [['Esc']] },
+      { label: 'Deselect, or put tape away', combos: [['Esc']] },
     ],
   },
   { heading: 'Layers', shortcuts: LAYER_ACTIONS },

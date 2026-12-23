@@ -39,11 +39,10 @@ export interface ImageItem extends BaseItem {
   isScrap: boolean;
 }
 
-export type TapeId = 'violet-squiggle' | 'gray-check' | 'pink-floral' | 'black' | 'blue-clouds';
-
 export interface TapeItem extends BaseItem {
   kind: 'tape';
-  tapeId: TapeId;
+  /** A design in the tape registry. */
+  tapeId: string;
 }
 
 export type BoardItem = ImageItem | TapeItem;

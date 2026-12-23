@@ -1,0 +1,27 @@
+<app-panel heading="Washi tape">
+  <div class="tapes" role="group" aria-label="Tapes">
+    @for (tape of tapes; track tape.id) {
+      <button
+        type="button"
+        [attr.aria-pressed]="store.tape() === tape.id"
+        (click)="store.pickTape(store.tape() === tape.id ? null : tape.id)"
+      >
+        <span class="shadow">
+          <span
+            class="strip"
+            [style.background-image]="tape.image"
+            [style.clip-path]="tape.outline"
+            [style.opacity]="tape.opacity"
+          ></span>
+        </span>
+        {{ tape.name }}
+      </button>
+    }
+  </div>
+  <p class="hint" role="status">
+    <span [class.away]="store.tape() !== null">Pick a tape to start.</span>
+    <span [class.away]="store.tape() === null">
+      Drag on the board to lay a strip. Press Esc to put the tape away.
+    </span>
+  </p>
+</app-panel>

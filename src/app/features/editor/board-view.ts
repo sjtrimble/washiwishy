@@ -14,6 +14,8 @@ import { AddPictures } from './add-pictures';
 import { BoardCanvas } from './board-canvas';
 import { EditorStore } from './editor-store';
 import { isTextEntry } from './shortcuts';
+import { tapeCursor } from './tape-cursor';
+import { findTape } from './tape-designs';
 import { Point, toBoardPoint } from './viewport';
 
 const CONTROLS = 'input, button, a, dialog';
@@ -25,6 +27,8 @@ const CONTROLS = 'input, button, a, dialog';
   templateUrl: './board-view.html',
   host: {
     '[class.can-pan]': 'spaceHeld()',
+    '[class.laying-tape]': 'store.tape() !== null',
+    '[style.--tape-cursor]': 'tapeCursor()',
     '[class.panning]': 'panning()',
     '(pointerenter)': 'hovered = true',
     '(pointerleave)': 'hovered = false',
@@ -48,6 +52,11 @@ export class BoardView {
   protected readonly empty = computed(
     () => this.store.board().items.length === 0 && this.store.placeholders().length === 0,
   );
+  /** A roll of the picked tape. Unset without one. */
+  protected readonly tapeCursor = computed(() => {
+    const design = findTape(this.store.tape() ?? '');
+    return design ? tapeCursor(design.baseColor) : null;
+  });
   protected readonly spaceHeld = signal(false);
   protected readonly panning = signal(false);
   protected hovered = false;

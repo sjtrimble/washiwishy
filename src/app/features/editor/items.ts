@@ -120,14 +120,18 @@ export function placeItems(
     if (!placement || isAt(item, placement)) {
       return item;
     }
-    const center = centerOf(placement);
-    return {
-      ...item,
-      ...placement,
-      x: placement.x + clamp(center.x, 0, board.width) - center.x,
-      y: placement.y + clamp(center.y, 0, board.height) - center.y,
-    };
+    return keepCenterOnBoard({ ...item, ...placement }, board);
   });
+}
+
+/** Shifts an item just enough that it can still be grabbed. */
+export function keepCenterOnBoard<T extends Placement>(item: T, board: Size): T {
+  const center = centerOf(item);
+  return {
+    ...item,
+    x: item.x + clamp(center.x, 0, board.width) - center.x,
+    y: item.y + clamp(center.y, 0, board.height) - center.y,
+  };
 }
 
 function isAt(item: BoardItem, { x, y, width, height, rotation }: Placement): boolean {
