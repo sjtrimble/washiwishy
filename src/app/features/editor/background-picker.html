@@ -17,7 +17,8 @@
       #custom
       type="color"
       [value]="selectedColor() ?? defaultCustom"
-      (input)="pickColor(custom.value)"
+      (input)="pickCustom(custom.value)"
+      (change)="endVisit()"
     />
     Custom color
   </label>

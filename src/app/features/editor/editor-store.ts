@@ -1,6 +1,7 @@
 import { Injectable, computed, signal } from '@angular/core';
 
 import { Background, Board, BoardItem } from '../../core/models/board';
+import { Gesture, History, record, redo, startHistory, undo } from './history';
 import { Placement, duplicatesOf, moveItems, placeItems } from './items';
 import { SAMPLE_BOARD } from './sample-board';
 import {
@@ -25,7 +26,8 @@ export interface Placeholder {
 /** Owns the open board and how it is being viewed. Provided by EditorPage, one per visit. */
 @Injectable()
 export class EditorStore {
-  private readonly boardState = signal<Board>(SAMPLE_BOARD);
+  /** Every board change goes through here. Selection and view are kept outside it. */
+  private readonly history = signal<History<Board>>(startHistory(SAMPLE_BOARD));
   private readonly viewportState = signal<Size>({ width: 0, height: 0 });
   /** null means "fit the window", which stays fitted as the window changes. */
   private readonly customView = signal<View | null>(null);
@@ -33,7 +35,9 @@ export class EditorStore {
   private readonly selectedIds = signal<readonly string[]>([]);
   private readonly placeholderState = signal<readonly Placeholder[]>([]);
 
-  readonly board = this.boardState.asReadonly();
+  readonly board = computed(() => this.history().present);
+  readonly canUndo = computed(() => this.history().past.length > 0);
+  readonly canRedo = computed(() => this.history().future.length > 0);
   readonly viewport = this.viewportState.asReadonly();
   readonly view = computed(() => this.customView() ?? fitView(this.board(), this.viewport()));
   readonly zoomPercent = computed(() => Math.round(this.view().scale * 100));
@@ -42,8 +46,20 @@ export class EditorStore {
   readonly selection = this.selectedIds.asReadonly();
   readonly placeholders = this.placeholderState.asReadonly();
 
-  setBackground(background: Background): void {
-    this.boardState.update((board) => ({ ...board, background }));
+  /** Pass the same gesture for every color of one visit to the color picker. */
+  setBackground(background: Background, gesture?: Gesture): void {
+    const board = this.board();
+    if (!sameBackground(board.background, background)) {
+      this.history.update((history) => record(history, { ...board, background }, gesture));
+    }
+  }
+
+  undo(): void {
+    this.travel(undo);
+  }
+
+  redo(): void {
+    this.travel(redo);
   }
 
   select(ids: readonly string[]): void {
@@ -62,13 +78,14 @@ export class EditorStore {
     this.addItems(items);
   }
 
-  moveSelected(dx: number, dy: number): void {
-    this.moveItems(this.selection(), dx, dy);
+  /** Pass the same gesture for every move while a key is held. */
+  moveSelected(dx: number, dy: number, gesture?: Gesture): void {
+    this.moveItems(this.selection(), dx, dy, gesture);
   }
 
-  moveItems(ids: readonly string[], dx: number, dy: number): void {
+  moveItems(ids: readonly string[], dx: number, dy: number, gesture?: Gesture): void {
     if (ids.length > 0) {
-      this.changeItems((items, board) => moveItems(items, ids, dx, dy, board));
+      this.changeItems((items, board) => moveItems(items, ids, dx, dy, board), gesture);
     }
   }
 
@@ -124,11 +141,34 @@ export class EditorStore {
     }
   }
 
-  private changeItems(change: (items: readonly BoardItem[], board: Board) => BoardItem[]): void {
-    this.boardState.update((board) => ({ ...board, items: change(board.items, board) }));
+  /** Changes that leave every item as it was are not a step. */
+  private changeItems(
+    change: (items: readonly BoardItem[], board: Board) => BoardItem[],
+    gesture?: Gesture,
+  ): void {
+    const board = this.board();
+    const items = change(board.items, board);
+    const changed =
+      items.length !== board.items.length || items.some((item, i) => item !== board.items[i]);
+    if (changed) {
+      this.history.update((history) => record(history, { ...board, items }, gesture));
+    }
+  }
+
+  private travel(step: (history: History<Board>) => History<Board>): void {
+    this.history.update(step);
+    // Items that are gone cannot stay selected.
+    const ids = new Set(this.board().items.map((item) => item.id));
+    this.selectedIds.update((selected) => selected.filter((id) => ids.has(id)));
   }
 
   private zoomBy(factor: number): void {
     this.customView.set(zoomView(this.view(), factor, this.board(), this.viewport()));
   }
+}
+
+function sameBackground(a: Background, b: Background): boolean {
+  return a.kind === 'color'
+    ? b.kind === 'color' && a.value === b.value
+    : b.kind === 'pattern' && a.patternId === b.patternId;
 }

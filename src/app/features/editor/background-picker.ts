@@ -3,6 +3,7 @@ import { Component, computed, inject } from '@angular/core';
 import { Panel } from '../../shared/ui/panel/panel';
 import { BACKGROUND_COLORS, BACKGROUND_PATTERNS, patternUrl } from './backgrounds';
 import { EditorStore } from './editor-store';
+import { Gesture } from './history';
 
 @Component({
   selector: 'app-background-picker',
@@ -32,6 +33,17 @@ export class BackgroundPicker {
     const selected = this.selectedColor();
     return selected !== null && !BACKGROUND_COLORS.some((color) => color.value === selected);
   });
+
+  /** The color picker reports every color on the way. One visit to it is one undo step. */
+  private visit: Gesture = Symbol();
+
+  protected pickCustom(value: string): void {
+    this.store.setBackground({ kind: 'color', value }, this.visit);
+  }
+
+  protected endVisit(): void {
+    this.visit = Symbol();
+  }
 
   protected pickColor(value: string): void {
     this.store.setBackground({ kind: 'color', value });

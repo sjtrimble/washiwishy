@@ -94,6 +94,14 @@ describe('items', () => {
     });
   });
 
+  it('returns the same items when nothing moves or changes', () => {
+    const turned = item('a', 300, 200, { rotation: 33 });
+    const [atEdge] = moveItems([turned], ['a'], -9999, 0, board);
+    expect(moveItems([atEdge], ['a'], -1, 0, board)[0]).toBe(atEdge);
+    const { id, x, y, width, height, rotation } = atEdge;
+    expect(placeItems([atEdge], [{ id, x, y, width, height, rotation }], board)[0]).toBe(atEdge);
+  });
+
   it('applies a new size and keeps the center on the board', () => {
     const placement = { id: 'a', x: 1590, y: 0, width: 200, height: 100, rotation: 0 };
     const [placed] = placeItems([item('a', 0, 0)], [placement], board);

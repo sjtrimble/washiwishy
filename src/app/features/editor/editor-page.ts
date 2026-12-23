@@ -6,6 +6,8 @@ import { BackgroundPicker } from './background-picker';
 import { BoardCanvas } from './board-canvas';
 import { BoardView } from './board-view';
 import { EditorStore } from './editor-store';
+import { Gesture } from './history';
+import { HistoryControls } from './history-controls';
 import { isWebPicture, pictureMessages } from './picture-files';
 import { PictureImporter } from './picture-importer';
 import { isTextEntry, shortcutFor } from './shortcuts';
@@ -17,7 +19,7 @@ import { ZoomControls } from './zoom-controls';
  */
 @Component({
   selector: 'app-editor-page',
-  imports: [AddPictures, BackgroundPicker, BoardView, ZoomControls],
+  imports: [AddPictures, BackgroundPicker, BoardView, HistoryControls, ZoomControls],
   providers: [EditorStore, BoardCanvas, PictureImporter],
   templateUrl: './editor-page.html',
   host: {
@@ -31,6 +33,7 @@ import { ZoomControls } from './zoom-controls';
 })
 export class EditorPage {
   protected readonly store = inject(EditorStore);
+  private readonly canvas = inject(BoardCanvas);
   private readonly importer = inject(PictureImporter);
   private readonly toaster = inject(Toaster);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -38,6 +41,8 @@ export class EditorPage {
 
   protected readonly filesOver = signal(false);
   private lastEntered: EventTarget | null = null;
+  /** Holding an arrow key is one undo step, however far it goes. */
+  private nudge: Gesture = Symbol();
 
   protected dragEnter(event: DragEvent): void {
     this.lastEntered = event.target;
@@ -95,6 +100,14 @@ export class EditorPage {
     if (shortcut.action === 'duplicate') {
       event.preventDefault();
     }
+    if (shortcut.action === 'undo' || shortcut.action === 'redo') {
+      event.preventDefault();
+      // The board must not change under an item that is still being dragged, resized or rotated.
+      if (!this.canvas.isItemInHand()) {
+        this.store[shortcut.action]();
+      }
+      return;
+    }
     if (this.store.selection().length === 0) {
       return;
     }
@@ -105,7 +118,10 @@ export class EditorPage {
       case 'deselect':
         return this.store.select([]);
       case 'nudge':
-        return this.store.moveSelected(shortcut.dx, shortcut.dy);
+        if (!event.repeat) {
+          this.nudge = Symbol();
+        }
+        return this.store.moveSelected(shortcut.dx, shortcut.dy, this.nudge);
       case 'duplicate':
         // Holding the keys down should not fill the board with copies.
         return event.repeat ? undefined : this.store.duplicateSelected();

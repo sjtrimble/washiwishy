@@ -1,11 +1,4 @@
 app-zoom-controls {
-  display: flex;
-  align-items: center;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-md);
-
   output {
     min-width: 3.5rem;
     font-size: var(--text-sm);

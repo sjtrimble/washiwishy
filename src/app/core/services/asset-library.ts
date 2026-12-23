@@ -14,7 +14,10 @@ const VERSION = 1;
 const ASSETS = 'assets';
 const FILES = 'asset-files';
 
-/** Keeps pictures in this browser, in IndexedDB. */
+/**
+ * Keeps pictures in this browser, in IndexedDB. Files stay when their picture leaves the board,
+ * because undo can bring it back. Anything that deletes files must check the undo history too.
+ */
 @Injectable({ providedIn: 'root' })
 export class AssetLibrary {
   private database: Promise<IDBDatabase> | null = null;

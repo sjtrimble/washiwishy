@@ -114,6 +114,14 @@ export class BoardCanvas {
     });
   }
 
+  /** True while an item is being dragged, resized or rotated. */
+  isItemInHand(): boolean {
+    return (
+      this.transformer.isTransforming() ||
+      [...this.itemNodes.values()].some((node) => node.isDragging())
+    );
+  }
+
   /** Turns pointer actions into store changes. Returns a function that stops listening. */
   private listen(stage: Konva.Stage, container: HTMLDivElement): () => void {
     let pressedWasSelected = false;
@@ -321,8 +329,9 @@ export class BoardCanvas {
   private async loadPicture(assetId: string): Promise<void> {
     try {
       const picture = await createImageBitmap(await this.library.screenCopy(assetId));
-      // The item may have been deleted, or the page left, in the meantime.
-      if (this.wantedPictures.has(assetId)) {
+      // The item may have been deleted, or the page left, in the meantime. Deleting and undoing
+      // quickly can also load a picture twice.
+      if (this.wantedPictures.has(assetId) && !this.pictures().has(assetId)) {
         this.pictures.update((pictures) => new Map(pictures).set(assetId, picture));
       } else {
         picture.close();

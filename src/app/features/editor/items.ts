@@ -14,6 +14,8 @@ const MIN_LONG_SIDE = 80;
 const FAN_STEP = 40;
 const MAX_FAN = 480;
 const DUPLICATE_OFFSET = 24;
+/** Shorter moves are only rounding, such as when pushing against the board edge. */
+const MIN_MOVE = 1e-6;
 
 export function newId(): string {
   // crypto.randomUUID is missing on plain http, such as a phone opening the dev server.
@@ -83,7 +85,8 @@ export function freeSpot(start: Point, taken: readonly Point[], board: Size): Po
 
 /**
  * Moves items together. The move stops where a center would leave the board, because the board
- * hides whatever hangs over its edge and a lost item could not be grabbed again.
+ * hides whatever hangs over its edge and a lost item could not be grabbed again. Items that do
+ * not move are returned as they are.
  */
 export function moveItems(
   items: readonly BoardItem[],
@@ -97,12 +100,16 @@ export function moveItems(
   const ys = centers.map((center) => center.y);
   const moveX = clamp(dx, -Math.min(...xs), board.width - Math.max(...xs));
   const moveY = clamp(dy, -Math.min(...ys), board.height - Math.max(...ys));
+  const moves = Math.max(Math.abs(moveX), Math.abs(moveY)) >= MIN_MOVE;
   return items.map((item) =>
-    ids.includes(item.id) ? { ...item, x: item.x + moveX, y: item.y + moveY } : item,
+    moves && ids.includes(item.id) ? { ...item, x: item.x + moveX, y: item.y + moveY } : item,
   );
 }
 
-/** Applies new sizes, angles and positions, keeping every center on the board. */
+/**
+ * Applies new sizes, angles and positions, keeping every center on the board. Items that stay the
+ * same are returned as they are.
+ */
 export function placeItems(
   items: readonly BoardItem[],
   placements: readonly Placement[],
@@ -110,7 +117,7 @@ export function placeItems(
 ): BoardItem[] {
   return items.map((item) => {
     const placement = placements.find(({ id }) => id === item.id);
-    if (!placement) {
+    if (!placement || isAt(item, placement)) {
       return item;
     }
     const center = centerOf(placement);
@@ -121,6 +128,16 @@ export function placeItems(
       y: placement.y + clamp(center.y, 0, board.height) - center.y,
     };
   });
+}
+
+function isAt(item: BoardItem, { x, y, width, height, rotation }: Placement): boolean {
+  return (
+    item.x === x &&
+    item.y === y &&
+    item.width === width &&
+    item.height === height &&
+    item.rotation === rotation
+  );
 }
 
 /** Slightly offset copies, in the same order as the originals. */

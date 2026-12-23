@@ -246,5 +246,79 @@ describe('EditorPage', () => {
       expect(press('d', { ctrlKey: true }).defaultPrevented).toBe(true);
       expect(press('ArrowDown').defaultPrevented).toBe(false);
     });
+
+    it('undoes and redoes with keys and buttons', async () => {
+      const { fixture, element, button, view, stage, store, settle } = await setup();
+      const press = (key: string, init: KeyboardEventInit, target: Element = document.body) => {
+        const event = new KeyboardEvent('keydown', {
+          key,
+          bubbles: true,
+          cancelable: true,
+          ...init,
+        });
+        target.dispatchEvent(event);
+        return event;
+      };
+      expect(button('Undo').disabled && button('Redo').disabled).toBe(true);
+      // Even with nothing to undo, the browser must not act on the keys.
+      expect(press('z', { metaKey: true }).defaultPrevented).toBe(true);
+
+      view.dispatchEvent(transferEvent('drop', { files: [picture()], x: 300, y: 250 }));
+      await settle(1);
+      const { x } = store.board().items[0];
+      press('ArrowRight', {});
+      press('ArrowRight', { repeat: true });
+      press('ArrowRight', { repeat: true });
+      expect(store.board().items[0].x).toBeCloseTo(x + 3);
+
+      press('z', { metaKey: true });
+      expect(store.board().items[0].x).toBe(x);
+      press('Z', { metaKey: true, shiftKey: true });
+      expect(store.board().items[0].x).toBeCloseTo(x + 3);
+      press('z', { ctrlKey: true });
+      press('y', { ctrlKey: true });
+      expect(store.board().items[0].x).toBeCloseTo(x + 3);
+      expect(press('y', { metaKey: true }).defaultPrevented).toBe(false);
+
+      const field = document.createElement('input');
+      element.append(field);
+      expect(press('z', { metaKey: true }, field).defaultPrevented).toBe(false);
+      expect(store.board().items[0].x).toBeCloseTo(x + 3);
+
+      const node = stage.findOne<Konva.Image>('Image')!;
+      const dragging = vi.spyOn(node, 'isDragging').mockReturnValue(true);
+      press('z', { metaKey: true });
+      expect(store.board().items[0].x).toBeCloseTo(x + 3);
+      dragging.mockRestore();
+
+      await fixture.whenStable();
+      button('Undo').click();
+      button('Undo').click();
+      await settle(0);
+      expect(stage.findOne('Image')).toBeUndefined();
+      expect(button('Undo').disabled).toBe(true);
+      button('Redo').click();
+      await settle(1);
+      await vi.waitFor(() => expect(stage.findOne<Konva.Image>('Image')?.image()).toBeDefined());
+    });
+
+    it('counts one visit to the color picker as one step', async () => {
+      const { element, store } = await setup();
+      const before = store.board();
+      const custom = element.querySelector<HTMLInputElement>('input[type=color]')!;
+      const pick = (value: string) => {
+        custom.value = value;
+        custom.dispatchEvent(new Event('input'));
+      };
+      pick('#111111');
+      pick('#222222');
+      custom.dispatchEvent(new Event('change'));
+      const first = store.board();
+      pick('#333333');
+      store.undo();
+      expect(store.board()).toBe(first);
+      store.undo();
+      expect(store.board()).toBe(before);
+    });
   });
 });

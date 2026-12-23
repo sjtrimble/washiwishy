@@ -1,7 +1,8 @@
 /** Which keys do what in the editor. */
 
 export type Shortcut =
-  { action: 'remove' | 'duplicate' | 'deselect' } | { action: 'nudge'; dx: number; dy: number };
+  | { action: 'remove' | 'duplicate' | 'deselect' | 'undo' | 'redo' }
+  | { action: 'nudge'; dx: number; dy: number };
 
 const NUDGE = 1;
 const BIG_NUDGE = 10;
@@ -27,7 +28,17 @@ export function shortcutFor(
     return null;
   }
   if (event.metaKey || event.ctrlKey) {
-    return event.key.toLowerCase() === 'd' && !event.shiftKey ? { action: 'duplicate' } : null;
+    switch (event.key.toLowerCase()) {
+      case 'd':
+        return event.shiftKey ? null : { action: 'duplicate' };
+      case 'z':
+        return { action: event.shiftKey ? 'redo' : 'undo' };
+      case 'y':
+        // Cmd+Y opens the history in Mac browsers.
+        return event.ctrlKey && !event.metaKey && !event.shiftKey ? { action: 'redo' } : null;
+      default:
+        return null;
+    }
   }
   const arrow = ARROWS.get(event.key);
   if (arrow) {
