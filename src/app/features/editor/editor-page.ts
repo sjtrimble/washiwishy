@@ -5,11 +5,13 @@ import { AddPictures } from './add-pictures';
 import { BackgroundPicker } from './background-picker';
 import { BoardCanvas } from './board-canvas';
 import { BoardView } from './board-view';
+import { ClearScraps } from './clear-scraps';
+import { CutBar } from './cut-bar';
+import { Cutter } from './cut-pictures';
+import { CutTools } from './cut-tools';
 import { EditorStore } from './editor-store';
 import { Gesture } from './history';
 import { HistoryControls } from './history-controls';
-import { LassoBar } from './lasso-bar';
-import { LassoButton } from './lasso-button';
 import { LayerMenu } from './layer-menu';
 import { isWebPicture, pictureMessages } from './picture-files';
 import { PictureImporter } from './picture-importer';
@@ -28,9 +30,10 @@ import { ZoomControls } from './zoom-controls';
     AddPictures,
     BackgroundPicker,
     BoardView,
+    ClearScraps,
+    CutBar,
+    CutTools,
     HistoryControls,
-    LassoBar,
-    LassoButton,
     LayerMenu,
     ShortcutsDialog,
     TapeTray,
@@ -136,18 +139,18 @@ export class EditorPage {
       }
       return;
     }
-    if (shortcut.action === 'lasso') {
+    if (shortcut.action === 'lasso' || shortcut.action === 'crop') {
       event.preventDefault();
       if (!event.repeat && !this.canvas.isItemInHand()) {
-        this.toggleLasso();
+        this.toggleCutter(shortcut.action);
       }
       return;
     }
-    if (shortcut.action === 'deselect' && this.store.lassoTarget() !== null) {
+    if (shortcut.action === 'deselect' && this.store.cutter() !== null) {
       event.preventDefault();
-      // The first press drops the line being drawn, the next one the lasso.
+      // The first press drops the line being drawn, the next one the tool.
       if (!this.canvas.cancelDrawing()) {
-        this.store.stopLasso();
+        this.store.pickCutter(null);
       }
       return;
     }
@@ -178,13 +181,15 @@ export class EditorPage {
     }
   }
 
-  private toggleLasso(): void {
-    if (this.store.lassoTarget()) {
-      this.store.stopLasso();
-    } else if (this.store.cuttable()) {
-      this.store.startLasso();
+  private toggleCutter(cutter: Cutter): void {
+    if (this.store.cuttable()) {
+      this.store.pickCutter(this.store.cutter() === cutter ? null : cutter);
     } else {
-      this.toaster.show('Select one picture first, then press L to cut it.');
+      this.toaster.show(
+        cutter === 'lasso'
+          ? 'Select one picture first, then press L to cut it.'
+          : 'Select one picture first, then press C to crop it.',
+      );
     }
   }
 

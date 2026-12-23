@@ -37,6 +37,8 @@ export interface ImageItem extends BaseItem {
   /** Visible part in 0-1 image coordinates. null means the whole image. */
   region: MultiPolygon | null;
   isScrap: boolean;
+  /** A white edge, like a magazine clipping. Only for cut pictures that are not scraps. */
+  paperBorder: boolean;
 }
 
 export interface TapeItem extends BaseItem {

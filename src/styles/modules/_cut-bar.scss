@@ -1,10 +1,11 @@
-app-lasso-bar {
+app-cut-bar {
   // Just above the toolbar. Lets the pointer through to the board around it.
   position: absolute;
   right: var(--space-4);
   bottom: calc(var(--space-4) + var(--control-size) + var(--space-3));
   left: var(--space-4);
   display: grid;
+  gap: var(--space-2);
   justify-items: center;
   pointer-events: none;
 

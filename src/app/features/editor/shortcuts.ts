@@ -1,9 +1,10 @@
 /** Which keys do what in the editor, and how they are listed for people. */
 
+import { Cutter } from './cut-pictures';
 import { LayerMove } from './layers';
 
 export type Shortcut =
-  | { action: 'remove' | 'duplicate' | 'deselect' | 'undo' | 'redo' | 'lasso' | 'help' }
+  | { action: 'remove' | 'duplicate' | 'deselect' | 'undo' | 'redo' | Cutter | 'help' }
   | { action: 'layer'; move: LayerMove }
   | { action: 'nudge'; dx: number; dy: number };
 
@@ -57,6 +58,9 @@ export function shortcutFor(
     case 'l':
     case 'L':
       return event.shiftKey ? null : { action: 'lasso' };
+    case 'c':
+    case 'C':
+      return event.shiftKey ? null : { action: 'crop' };
     case 'Delete':
     case 'Backspace':
       return { action: 'remove' };
@@ -130,6 +134,7 @@ export const SHORTCUT_GROUPS: readonly { heading: string; shortcuts: readonly Sh
         ],
       },
       { label: 'Lasso the selected picture', combos: [['L']] },
+      { label: 'Crop the selected picture', combos: [['C']] },
       { label: 'Duplicate', combos: [['Mod', 'D']] },
       { label: 'Delete', combos: [['Delete'], ['Backspace']] },
       { label: 'Nudge', combos: [['Arrow keys']] },

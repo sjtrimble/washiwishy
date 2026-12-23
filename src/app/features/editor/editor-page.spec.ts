@@ -473,6 +473,58 @@ describe('EditorPage', () => {
         expect(element.textContent).not.toContain('Delete scrap');
       });
 
+      it('crops with C, then borders, restores and undoes with buttons', async () => {
+        const { element, button, fixture, stage, store, press, draw, release } = await setupLasso();
+        const before = store.board();
+        const click = async (text: string) => {
+          [...element.querySelectorAll('button')]
+            .find((candidate) => candidate.textContent!.includes(text))!
+            .click();
+          await fixture.whenStable();
+        };
+        await press('l');
+        await press('c');
+        expect(button('Crop').getAttribute('aria-pressed')).toBe('true');
+        expect(button('Lasso').getAttribute('aria-pressed')).toBe('false');
+        expect(element.textContent).toContain('part you want to keep');
+        // Only where the drag starts and ends counts, not the way in between.
+        draw(30);
+        window.dispatchEvent(pointer('pointermove', 5000, 5000));
+        await release();
+
+        const [cropped, ...others] = store.board().items as ImageItem[];
+        expect(others).toEqual([]);
+        expect(cropped.region).toHaveLength(1);
+        expect(cropped.region![0][0]).toHaveLength(4);
+        expect(element.textContent).not.toContain('Clear all scraps');
+
+        const node = stage.findOne<Konva.Image>(`#${cropped.id}`)!;
+        expect(node.hasShadow()).toBe(false);
+        await click('Add paper border');
+        expect(node.hasShadow()).toBe(true);
+        await click('Restore original');
+        expect(store.board()).toEqual(before);
+        expect(node.hasShadow()).toBe(false);
+        expect(element.textContent).not.toContain('Restore original');
+        for (let i = 0; i < 3; i++) {
+          button('Undo').click();
+        }
+        expect(store.board()).toBe(before);
+      });
+
+      it('counts the scraps and clears them', async () => {
+        const { element, fixture, store, press, draw, release } = await setupLasso();
+        await press('l');
+        draw(30);
+        await release();
+        const clear = element.querySelector<HTMLButtonElement>('app-clear-scraps button')!;
+        expect(clear.textContent).toContain('Clear all scraps (1)');
+        clear.click();
+        await fixture.whenStable();
+        expect(store.board().items).toHaveLength(1);
+        expect(element.querySelector('app-clear-scraps button')).toBeNull();
+      });
+
       it('cancels the line with Escape first, and then the lasso', async () => {
         const { store, press, draw, release } = await setupLasso();
         await press('l');
@@ -480,9 +532,9 @@ describe('EditorPage', () => {
         await press('Escape');
         await release();
         expect(store.board().items).toHaveLength(1);
-        expect(store.lassoTarget()).not.toBeNull();
+        expect(store.cutTarget()).not.toBeNull();
         await press('Escape');
-        expect(store.lassoTarget()).toBeNull();
+        expect(store.cutTarget()).toBeNull();
         expect(store.selection()).toHaveLength(1);
       });
 

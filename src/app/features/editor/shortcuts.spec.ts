@@ -30,6 +30,14 @@ describe('shortcuts', () => {
     expect(press({ key: 'l', metaKey: true })).toBeNull();
   });
 
+  it('picks up the crop tool with C alone, leaving copy to the browser', () => {
+    expect(press({ key: 'c' })).toEqual({ action: 'crop' });
+    expect(press({ key: 'C' })).toEqual({ action: 'crop' });
+    expect(press({ key: 'C', shiftKey: true })).toBeNull();
+    expect(press({ key: 'c', metaKey: true })).toBeNull();
+    expect(press({ key: 'c', ctrlKey: true })).toBeNull();
+  });
+
   it('writes keys the way each system does', () => {
     expect(comboLabel(['Mod', 'Shift', ']'], true)).toBe('⌘ ⇧ ]');
     expect(comboLabel(['Mod', 'Shift', ']'], false)).toBe('Ctrl + Shift + ]');

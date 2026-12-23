@@ -3,12 +3,12 @@ import { Component, inject } from '@angular/core';
 import { Button } from '../../shared/ui/button/button';
 import { EditorStore } from './editor-store';
 
-/** Says how to use the lasso, and offers what to do next right after a cut. */
+/** Deletes every scrap at once. Only there while the board has scraps. */
 @Component({
-  selector: 'app-lasso-bar',
+  selector: 'app-clear-scraps',
   imports: [Button],
-  templateUrl: './lasso-bar.html',
+  templateUrl: './clear-scraps.html',
 })
-export class LassoBar {
+export class ClearScraps {
   protected readonly store = inject(EditorStore);
 }

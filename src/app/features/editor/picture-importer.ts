@@ -93,6 +93,7 @@ export class PictureImporter {
       rotation: 0,
       region: null,
       isScrap: false,
+      paperBorder: false,
     }));
   }
 

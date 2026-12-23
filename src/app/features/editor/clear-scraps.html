@@ -1,0 +1,5 @@
+@if (store.scrapCount(); as count) {
+  <button appButton type="button" (click)="store.clearScraps()">
+    Clear all scraps ({{ count }})
+  </button>
+}

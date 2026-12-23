@@ -10,9 +10,9 @@ const MAX_SMOOTHING = 1;
 /** How far the simplified line may be from the smoothed one, in screen pixels. */
 const MAX_SIMPLIFYING = 0.5;
 /** Smaller cuts are taken for accidents, in square screen pixels. */
-const MIN_CUT_AREA = 144;
+export const MIN_CUT_AREA = 144;
 /** Smaller loose pieces are dropped, in square board units. */
-const SPECK_AREA = 1;
+export const SPECK_AREA = 1;
 
 export type CutProblem = 'missed' | 'tiny' | 'nothing-left';
 
@@ -52,7 +52,7 @@ export function cutWithLasso(
   }
   return {
     cutout: { ...item, region: cutout, isScrap: false },
-    scrap: { ...item, id: scrapId, region: scrap, isScrap: true },
+    scrap: { ...item, id: scrapId, region: scrap, isScrap: true, paperBorder: false },
   };
 }
 

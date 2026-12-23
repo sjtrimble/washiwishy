@@ -14,6 +14,8 @@ import { BoardItem, ImageItem, MultiPolygon, TapeItem } from '../../core/models/
 import { AssetLibrary } from '../../core/services/asset-library';
 import { Toaster } from '../../core/services/toaster';
 import { BACKGROUND_PATTERNS, findPattern, patternUrl, tileResolution } from './backgrounds';
+import { CROP_MESSAGES, cropOutline } from './crop';
+import { canHaveBorder } from './cut-pictures';
 import { EditorStore } from './editor-store';
 import { idsTouching, newId, rectBetween } from './items';
 import { CUT_MESSAGES } from './lasso';
@@ -33,6 +35,10 @@ const DRAG_DISTANCE = 3;
 const FADED = 0.2;
 /** Line and gap of the outline around scraps, in screen pixels. */
 const SCRAP_DASH = [5, 4];
+/** Part of the finished board, so not one of the app's own colors. */
+const PAPER = 'white';
+/** Width of the white edge around cutouts, in board units. */
+const PAPER_BORDER = 10;
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 /** Handles for a single strip of tape, which only changes length. */
 const TAPE_ENDS = ['middle-left', 'middle-right'];
@@ -70,7 +76,7 @@ export class BoardCanvas {
   private readonly itemNodes = new Map<string, Konva.Shape>();
   /** The strip being laid. It joins the board when the pointer is released. */
   private readonly strip = signal<TapeItem | null>(null);
-  /** The marquee, strip or lasso line being drawn. */
+  /** The marquee, strip or cutting line being drawn. */
   private drawing: AbortController | null = null;
   private shadowColor = 'black';
   /** Steps in powers of two, so patterns are not redrawn for every small zoom change. */
@@ -84,10 +90,10 @@ export class BoardCanvas {
     strokeWidth: 1,
     strokeScaleEnabled: false,
   });
-  /** The lasso line, with a light edge so it shows on any picture. */
-  private readonly lassoEdge: Konva.Line = new Konva.Line({ strokeWidth: 5 });
-  private readonly lassoLine: Konva.Line = new Konva.Line({ strokeWidth: 2 });
-  private readonly lasso = new Konva.Group({ visible: false, listening: false });
+  /** The line of the lasso or crop, with a light edge so it shows on any picture. */
+  private readonly cutEdge: Konva.Line = new Konva.Line({ strokeWidth: 5 });
+  private readonly cutLine: Konva.Line = new Konva.Line({ strokeWidth: 2 });
+  private readonly cutOutline = new Konva.Group({ visible: false, listening: false });
   private scrapColor = 'black';
   private paperColor = 'white';
   /** Scrap outlines help while editing and are not part of the board. Off for exported pictures. */
@@ -134,18 +140,18 @@ export class BoardCanvas {
     this.marquee.setAttrs({ stroke: accent, fill: color('--color-marquee') });
     this.paperColor = color('--color-surface');
     this.scrapColor = color('--color-line-strong');
-    this.lassoEdge.stroke(this.paperColor);
-    this.lassoLine.setAttrs({ stroke: accent, fill: color('--color-marquee') });
-    for (const line of [this.lassoEdge, this.lassoLine]) {
+    this.cutEdge.stroke(this.paperColor);
+    this.cutLine.setAttrs({ stroke: accent, fill: color('--color-marquee') });
+    for (const line of [this.cutEdge, this.cutLine]) {
       line.setAttrs({ closed: true, lineJoin: 'round', strokeScaleEnabled: false });
-      this.lasso.add(line);
+      this.cutOutline.add(line);
     }
     backgroundLayer.add(background);
     itemLayer.add(this.itemGroup, this.placeholderGroup, this.transformer, this.marquee);
     // On its own layer, so the pictures are not drawn again for every move of the pointer.
-    const lassoLayer = new Konva.Layer({ listening: false });
-    lassoLayer.add(this.lasso);
-    stage.add(backgroundLayer, itemLayer, lassoLayer);
+    const cutLayer = new Konva.Layer({ listening: false });
+    cutLayer.add(this.cutOutline);
+    stage.add(backgroundLayer, itemLayer, cutLayer);
     this.loadTileImages();
     const stopListening = this.listen(stage, container);
 
@@ -158,12 +164,14 @@ export class BoardCanvas {
       },
       () => this.drawBackground(background),
       () => {
-        // With tape or the lasso in hand, every press on the board goes to the stage.
-        const lassoing = this.store.lassoTarget() !== null;
-        const free = this.store.tape() === null && !lassoing;
+        // With tape or a cutting tool in hand, every press on the board goes to the stage.
+        const cutting = this.store.cutTarget() !== null;
+        // Read so that changing tools also drops the line.
+        this.store.cutter();
+        const free = this.store.tape() === null && !cutting;
         this.itemGroup.listening(free);
         this.transformer.listening(free);
-        this.transformer.visible(!lassoing);
+        this.transformer.visible(!cutting);
         container.style.cursor = '';
         this.drawing?.abort();
       },
@@ -192,7 +200,7 @@ export class BoardCanvas {
     );
   }
 
-  /** Drops the marquee, strip or lasso line being drawn. False when there is none. */
+  /** Drops the marquee, strip or cutting line being drawn. False when there is none. */
   cancelDrawing(): boolean {
     const active = this.drawing !== null && !this.drawing.signal.aborted;
     this.drawing?.abort();
@@ -260,14 +268,15 @@ export class BoardCanvas {
     this.itemGroup.on('mouseenter', () => (container.style.cursor = 'move'));
     this.itemGroup.on('mouseleave', () => (container.style.cursor = ''));
 
-    stage.on<'pointerdown'>('pointerdown', ({ evt, target }) => {
-      if (target !== stage || evt.button !== 0) {
+    stage.on<'pointerdown'>('pointerdown', ({ evt, target: pressed }) => {
+      if (pressed !== stage || evt.button !== 0) {
         return;
       }
-      if (this.store.lassoTarget()) {
+      const target = this.store.cutTarget();
+      if (target) {
         // Another finger or a resting palm must not restart the line.
         if (!this.drawing || this.drawing.signal.aborted) {
-          this.drawing = this.startLasso(evt, container);
+          this.drawing = this.startCut(target, evt, container);
         }
         return;
       }
@@ -348,9 +357,14 @@ export class BoardCanvas {
     return gesture;
   }
 
-  /** Cuts along the line drawn until the pointer is released. A click cuts nothing. */
-  private startLasso(down: PointerEvent, container: HTMLElement): AbortController {
-    const line = [this.pointAt(down, container)];
+  /**
+   * Cuts along the line, or crops to the rectangle, drawn until the pointer is released. A click
+   * does nothing.
+   */
+  private startCut(target: ImageItem, down: PointerEvent, container: HTMLElement): AbortController {
+    const cropping = this.store.cutter() === 'crop';
+    const start = this.pointAt(down, container);
+    const line = [start];
     let travel = 0;
     const gesture = followPointer(
       down,
@@ -362,19 +376,25 @@ export class BoardCanvas {
           travel,
           Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY),
         );
-        const points = line.flatMap(({ x, y }) => [x, y]);
-        this.lassoEdge.points(points);
-        this.lassoLine.points(points);
-        this.lasso.visible(true);
+        const outline = cropping ? cropOutline(target, start, line[line.length - 1]) : line;
+        const points = outline.flatMap(({ x, y }) => [x, y]);
+        this.cutEdge.points(points);
+        this.cutLine.points(points);
+        this.cutOutline.visible(true);
       },
       () => {
-        const problem = travel >= DRAG_DISTANCE ? this.store.cutAlong(line) : null;
+        if (travel < DRAG_DISTANCE) {
+          return;
+        }
+        const problem = cropping
+          ? this.store.cropBetween(start, line[line.length - 1])
+          : this.store.cutAlong(line);
         if (problem) {
-          this.toaster.show(CUT_MESSAGES[problem]);
+          this.toaster.show((cropping ? CROP_MESSAGES : CUT_MESSAGES)[problem]);
         }
       },
     );
-    gesture.signal.addEventListener('abort', () => this.lasso.visible(false));
+    gesture.signal.addEventListener('abort', () => this.cutOutline.visible(false));
     return gesture;
   }
 
@@ -426,6 +446,7 @@ export class BoardCanvas {
   private drawImage(item: ImageItem, image: ImageBitmap | undefined): void {
     const node = this.nodeFor(item, () => new Konva.Image({ image: undefined }));
     const { region, isScrap } = item;
+    const bordered = canHaveBorder(item) && item.paperBorder;
     // Clears the fill once the picture is there. Turning fillEnabled off instead would also make
     // the item ignore the pointer.
     node.setAttrs({ image, fill: image ? undefined : LOADING_FILL, opacity: this.opacityOf(item) });
@@ -436,15 +457,25 @@ export class BoardCanvas {
       // Without these Konva draws the whole picture, which is quicker.
       sceneFunc: region
         ? (context: Konva.Context, shape: Konva.Shape) =>
-            this.paintRegion(context, shape, region, image, isScrap)
+            this.paintRegion(context, shape, region, image, { isScrap, bordered })
         : undefined,
       // Only the visible part can be pressed. The rest lets the pointer through.
       hitFunc: region
         ? (context: Konva.Context, shape: Konva.Shape) => {
             traceRegion(context, region, shape.size());
             context.fillStrokeShape(shape);
+            if (bordered) {
+              context.setAttr('strokeStyle', shape.colorKey);
+              strokeBorder(context, shape);
+            }
           }
         : undefined,
+      // Konva casts it from the first thing painted, which is the paper.
+      shadowEnabled: bordered,
+      shadowColor: this.shadowColor,
+      shadowOpacity: 0.3,
+      shadowBlur: 6,
+      shadowOffsetY: 2,
       // Puts the handles around the visible part.
       selfRectFunc: region
         ? (shape: Konva.Shape) => {
@@ -469,9 +500,12 @@ export class BoardCanvas {
     shape: Konva.Shape,
     region: MultiPolygon,
     image: ImageBitmap | undefined,
-    isScrap: boolean,
+    { isScrap, bordered }: { isScrap: boolean; bordered: boolean },
   ): void {
     const { width, height } = shape.size();
+    if (bordered) {
+      this.paintPaper(context, shape, region);
+    }
     context.save();
     traceRegion(context, region, { width, height });
     context.clip('evenodd');
@@ -496,9 +530,21 @@ export class BoardCanvas {
     context.stroke();
   }
 
+  /** White paper under the picture that sticks out all around it, with a soft shadow. */
+  private paintPaper(context: Konva.Context, shape: Konva.Shape, region: MultiPolygon): void {
+    traceRegion(context, region, shape.size());
+    context.setAttr('strokeStyle', PAPER);
+    strokeBorder(context, shape);
+    // Only the paper casts a shadow, not the picture on it.
+    context.setAttr('shadowColor', 'transparent');
+    // Shows through see-through parts of the picture.
+    context.setAttr('fillStyle', PAPER);
+    context.fill('evenodd');
+  }
+
   /** Everything but the picture being cut fades. */
   private opacityOf({ id }: BoardItem): number {
-    const target = this.store.lassoTarget();
+    const target = this.store.cutTarget();
     return target && target.id !== id ? FADED : 1;
   }
 
@@ -637,7 +683,7 @@ export class BoardCanvas {
   private drawBackground(rect: Konva.Rect): void {
     const { width, height, background } = this.store.board();
     rect.size({ width, height });
-    rect.opacity(this.store.lassoTarget() ? FADED : 1);
+    rect.opacity(this.store.cutTarget() ? FADED : 1);
 
     if (background.kind === 'color') {
       rect.setAttrs({ fill: background.value, fillPriority: 'color' });
@@ -705,6 +751,14 @@ function traceRegion(context: Konva.Context, region: MultiPolygon, { width, heig
     );
     context.closePath();
   }
+}
+
+/** Strokes the current path so that half of the line, the border, lies outside it. */
+function strokeBorder(context: Konva.Context, shape: Konva.Shape): void {
+  // Undoes the stretch while the picture is being resized, so the border keeps its width.
+  context.setAttr('lineWidth', (2 * PAPER_BORDER) / shape.scaleX());
+  context.setAttr('lineJoin', 'round');
+  context.stroke();
 }
 
 /**

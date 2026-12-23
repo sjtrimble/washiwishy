@@ -1,8 +1,17 @@
 import { Injectable, computed, signal } from '@angular/core';
 
 import { Background, Board, BoardItem, ImageItem, TapeItem } from '../../core/models/board';
+import { cropBetween } from './crop';
+import {
+  Cutter,
+  canHaveBorder,
+  isCut,
+  restoreOriginals,
+  withPaperBorder,
+  withoutScraps,
+} from './cut-pictures';
 import { Gesture, History, record, redo, startHistory, undo } from './history';
-import { Placement, duplicatesOf, moveItems, newId, placeItems } from './items';
+import { Placement, duplicatesOf, keepCenterOnBoard, moveItems, newId, placeItems } from './items';
 import { CutProblem, cutWithLasso } from './lasso';
 import { LayerMove, canReorder, reorder } from './layers';
 import { SAMPLE_BOARD } from './sample-board';
@@ -36,7 +45,7 @@ export class EditorStore {
 
   private readonly selectedIds = signal<readonly string[]>([]);
   private readonly tapeInHand = signal<string | null>(null);
-  private readonly lassoInHand = signal(false);
+  private readonly cutterInHand = signal<Cutter | null>(null);
   /** The two parts of the latest cut, until something else is selected. */
   private readonly lastCut = signal<{ cutoutId: string; scrapId: string } | null>(null);
   private readonly placeholderState = signal<readonly Placeholder[]>([]);
@@ -58,13 +67,28 @@ export class EditorStore {
     const item = this.board().items.find((candidate) => candidate.id === id);
     return item?.kind === 'image' && others.length === 0 ? item : null;
   });
-  /** The picture the lasso is cutting. null means the lasso is not in use. */
-  readonly lassoTarget = computed(() => (this.lassoInHand() ? this.cuttable() : null));
+  /** The tool in use for cutting. null means none. */
+  readonly cutter = computed(() => (this.cuttable() ? this.cutterInHand() : null));
+  /** The picture being cut. null means no cutting tool is in use. */
+  readonly cutTarget = computed(() => (this.cutter() ? this.cuttable() : null));
   /** The scrap that can be deleted or cut further, right after a cut. */
   readonly freshScrapId = computed(() => {
     const scrapId = this.lastCut()?.scrapId;
     const exists = this.board().items.some(({ id }) => id === scrapId);
-    return scrapId !== undefined && exists && this.lassoTarget() === null ? scrapId : null;
+    return scrapId !== undefined && exists && this.cutTarget() === null ? scrapId : null;
+  });
+  readonly scrapCount = computed(
+    () => this.board().items.filter((item) => item.kind === 'image' && item.isScrap).length,
+  );
+  private readonly selectedItems = computed(() =>
+    this.board().items.filter(({ id }) => this.selection().includes(id)),
+  );
+  /** Whether anything selected was cut or cropped. */
+  readonly canRestore = computed(() => this.selectedItems().some(isCut));
+  /** Whether all selected cutouts have a paper border. null means there are no cutouts. */
+  readonly paperBorder = computed(() => {
+    const cutouts = this.selectedItems().filter(canHaveBorder);
+    return cutouts.length > 0 ? cutouts.every((cutout) => cutout.paperBorder) : null;
   });
   readonly placeholders = this.placeholderState.asReadonly();
 
@@ -84,28 +108,24 @@ export class EditorStore {
     this.travel(redo);
   }
 
-  /** Puts the lasso away too, because it belongs to the picture that was selected. */
+  /** Puts the cutting tool away too, because it belongs to the picture that was selected. */
   select(ids: readonly string[]): void {
     this.selectedIds.set(ids);
-    this.lassoInHand.set(false);
+    this.cutterInHand.set(null);
     const cut = this.lastCut();
     if (cut && !ids.some((id) => id === cut.cutoutId || id === cut.scrapId)) {
       this.lastCut.set(null);
     }
   }
 
-  /** Does nothing unless exactly one picture is selected. */
-  startLasso(): void {
-    this.lassoInHand.set(this.cuttable() !== null);
-  }
-
-  stopLasso(): void {
-    this.lassoInHand.set(false);
+  /** Picks up a cutting tool, or puts it away with null. Needs exactly one selected picture. */
+  pickCutter(cutter: Cutter | null): void {
+    this.cutterInHand.set(this.cuttable() ? cutter : null);
   }
 
   /** Splits the picture, selects the cutout and puts the lasso away. Says why if it cannot. */
   cutAlong(line: readonly Point[]): CutProblem | null {
-    const target = this.lassoTarget();
+    const target = this.cutTarget();
     if (!target) {
       return null;
     }
@@ -122,6 +142,40 @@ export class EditorStore {
     return null;
   }
 
+  /** Trims the picture to a rectangle and puts the tool away. Says why if it cannot. */
+  cropBetween(from: Point, to: Point): CutProblem | null {
+    const target = this.cutTarget();
+    if (!target) {
+      return null;
+    }
+    const { cropped, problem } = cropBetween(target, from, to, this.view().scale);
+    if (problem) {
+      return problem;
+    }
+    this.changeItems((items, board) =>
+      items.map((item) => (item === target ? keepCenterOnBoard(cropped, board) : item)),
+    );
+    this.select([target.id]);
+    return null;
+  }
+
+  /** Makes the selected cut pictures whole again, where they are. */
+  restoreSelected(): void {
+    this.changeItems((items, board) => restoreOriginals(items, this.selection(), board));
+  }
+
+  /** Gives every selected cutout a paper border, or takes it away when all have one. */
+  togglePaperBorder(): void {
+    const on = !this.paperBorder();
+    this.changeItems((items) => withPaperBorder(items, this.selection(), on));
+  }
+
+  clearScraps(): void {
+    this.changeItems(withoutScraps);
+    const ids = new Set(this.board().items.map(({ id }) => id));
+    this.select(this.selection().filter((id) => ids.has(id)));
+  }
+
   deleteFreshScrap(): void {
     const scrapId = this.freshScrapId();
     if (scrapId !== null) {
@@ -134,7 +188,7 @@ export class EditorStore {
     const scrapId = this.freshScrapId();
     if (scrapId !== null) {
       this.select([scrapId]);
-      this.startLasso();
+      this.pickCutter('lasso');
     }
   }
 

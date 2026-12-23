@@ -16,6 +16,7 @@ const picture: ImageItem = {
   rotation: 0,
   region: null,
   isScrap: false,
+  paperBorder: false,
 };
 
 const circle = (center: Point, radius: number, count = 120): Point[] =>

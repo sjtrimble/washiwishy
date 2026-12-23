@@ -122,6 +122,7 @@ interface ImageItem extends BaseItem {
   assetId: string;
   region: MultiPolygon | null;  // visible part, 0-1 image coordinates. null = whole image
   isScrap: boolean;
+  paperBorder: boolean;   // white edge, like a magazine clipping. Cutouts only
 }
 
 interface TapeItem extends BaseItem {

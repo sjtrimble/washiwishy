@@ -23,6 +23,7 @@ function item(id: string, x: number, y: number, more: Partial<BoardItem> = {}): 
     assetId: 'a',
     region: null,
     isScrap: false,
+    paperBorder: false,
     ...more,
   } as BoardItem;
 }

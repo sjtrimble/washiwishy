@@ -56,6 +56,7 @@ describe('EditorStore', () => {
       rotation: 0,
       region: null,
       isScrap: false,
+      paperBorder: false,
     });
 
     it('goes back and forth through every kind of change', () => {
@@ -138,6 +139,7 @@ describe('EditorStore', () => {
       rotation: 0,
       region: null,
       isScrap: false,
+      paperBorder: false,
     };
     const square = (x: number, y: number, side: number) => [
       { x, y },
@@ -149,13 +151,13 @@ describe('EditorStore', () => {
     beforeEach(() => store.replacePlaceholders([], [{ ...picture, id: 'below' }, picture]));
 
     it('needs exactly one picture', () => {
-      store.startLasso();
-      expect(store.lassoTarget()).toBeNull();
+      store.pickCutter('lasso');
+      expect(store.cutTarget()).toBeNull();
       store.select(['a']);
-      store.startLasso();
-      expect(store.lassoTarget()?.id).toBe('a');
+      store.pickCutter('lasso');
+      expect(store.cutTarget()?.id).toBe('a');
       store.select(['below']);
-      expect(store.lassoTarget()).toBeNull();
+      expect(store.cutTarget()).toBeNull();
       expect(store.cutAlong(square(120, 120, 80))).toBeNull();
       expect(store.board().items).toHaveLength(2);
     });
@@ -163,19 +165,19 @@ describe('EditorStore', () => {
     it('cuts, moves, cuts the scrap, deletes the leftovers and undoes it all', () => {
       const start = store.board();
       store.select(['a']);
-      store.startLasso();
+      store.pickCutter('lasso');
       expect(store.cutAlong(square(120, 120, 80))).toBeNull();
       const cut = store.board();
       const scrapId = store.freshScrapId()!;
       expect(cut.items.map(({ id }) => id)).toEqual(['below', scrapId, 'a']);
       expect(cut.items.slice(1)).toMatchObject([{ isScrap: true }, { isScrap: false }]);
       expect(store.selection()).toEqual(['a']);
-      expect(store.lassoTarget()).toBeNull();
+      expect(store.cutTarget()).toBeNull();
 
       store.moveSelected(300, 0);
       expect(store.freshScrapId()).toBe(scrapId);
       store.cutFreshScrap();
-      expect(store.lassoTarget()?.id).toBe(scrapId);
+      expect(store.cutTarget()?.id).toBe(scrapId);
       expect(store.freshScrapId()).toBeNull();
       expect(store.cutAlong(square(300, 120, 80))).toBeNull();
       expect(store.board().items).toHaveLength(4);
@@ -197,18 +199,78 @@ describe('EditorStore', () => {
     it('changes nothing and keeps the lasso when a cut fails', () => {
       const before = store.board();
       store.select(['a']);
-      store.startLasso();
+      store.pickCutter('lasso');
       expect(store.cutAlong(square(900, 900, 80))).toBe('missed');
       expect(store.board()).toBe(before);
-      expect(store.lassoTarget()?.id).toBe('a');
+      expect(store.cutTarget()?.id).toBe('a');
     });
 
     it('stops offering the scrap once something else is selected', () => {
       store.select(['a']);
-      store.startLasso();
+      store.pickCutter('lasso');
       store.cutAlong(square(120, 120, 80));
       store.select([]);
       expect(store.freshScrapId()).toBeNull();
+    });
+
+    it('crops, adds a border and restores, each as one step', () => {
+      store.select(['a']);
+      const steps = [store.board()];
+      expect([store.canRestore(), store.paperBorder()]).toEqual([false, null]);
+
+      store.pickCutter('crop');
+      expect(store.cropBetween({ x: 900, y: 900 }, { x: 999, y: 999 })).toBe('missed');
+      expect(store.board()).toBe(steps[0]);
+      expect(store.cropBetween({ x: 200, y: 0 }, { x: 300, y: 900 })).toBeNull();
+      steps.push(store.board());
+      expect(store.board().items).toHaveLength(2);
+      expect(store.scrapCount()).toBe(0);
+      expect(store.cutter()).toBeNull();
+      expect(store.selection()).toEqual(['a']);
+      expect([store.canRestore(), store.paperBorder()]).toEqual([true, false]);
+
+      store.togglePaperBorder();
+      steps.push(store.board());
+      expect(store.paperBorder()).toBe(true);
+
+      store.restoreSelected();
+      expect(store.board().items[1]).toEqual(picture);
+      expect(store.canRestore()).toBe(false);
+
+      for (const board of steps.reverse()) {
+        store.undo();
+        expect(store.board()).toBe(board);
+      }
+    });
+
+    it('clears all scraps in one step, wherever they came from', () => {
+      for (const id of ['a', 'below']) {
+        store.select([id]);
+        store.pickCutter('lasso');
+        store.cutAlong(square(120, 120, 80));
+      }
+      expect(store.scrapCount()).toBe(2);
+      const before = store.board();
+      store.select(before.items.map(({ id }) => id));
+      store.clearScraps();
+      expect(store.board().items.map(({ id }) => id)).toEqual(['below', 'a']);
+      expect(store.selection()).toEqual(['below', 'a']);
+      expect(store.scrapCount()).toBe(0);
+      store.undo();
+      expect(store.board()).toBe(before);
+    });
+
+    it('gives a border to the cutout but not to the scrap of a later cut', () => {
+      store.select(['a']);
+      store.pickCutter('crop');
+      store.cropBetween({ x: 100, y: 100 }, { x: 300, y: 300 });
+      store.togglePaperBorder();
+      store.pickCutter('lasso');
+      store.cutAlong(square(120, 120, 80));
+      expect(store.board().items.slice(1)).toMatchObject([
+        { isScrap: true, paperBorder: false },
+        { isScrap: false, paperBorder: true },
+      ]);
     });
   });
 });

@@ -1,0 +1,33 @@
+<p role="status">
+  @switch (store.cutter()) {
+    @case ('lasso') {
+      <span class="card">Draw around the part you want to cut out.</span>
+    }
+    @case ('crop') {
+      <span class="card">Drag across the part you want to keep.</span>
+    }
+  }
+</p>
+@if (store.freshScrapId()) {
+  <div class="card" role="group" aria-label="After the cut">
+    <button appButton variant="ghost" type="button" (click)="store.deleteFreshScrap()">
+      Delete scrap
+    </button>
+    <button appButton variant="ghost" type="button" (click)="store.cutFreshScrap()">
+      Keep cutting scrap
+    </button>
+    <button appButton variant="ghost" type="button" (click)="store.undo()">Undo</button>
+  </div>
+}
+@if (store.canRestore() && !store.cutter()) {
+  <div class="card" role="group" aria-label="Cut picture">
+    @if (store.paperBorder() !== null) {
+      <button appButton variant="ghost" type="button" (click)="store.togglePaperBorder()">
+        {{ store.paperBorder() ? 'Remove paper border' : 'Add paper border' }}
+      </button>
+    }
+    <button appButton variant="ghost" type="button" (click)="store.restoreSelected()">
+      Restore original
+    </button>
+  </div>
+}
