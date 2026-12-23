@@ -1,0 +1,17 @@
+<dialog #dialog [attr.aria-labelledby]="headingId" (close)="open.set(false)">
+  <header>
+    <h2 [id]="headingId">{{ heading() }}</h2>
+    <button appIconButton type="button" label="Close" (click)="open.set(false)">
+      <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+        <path
+          d="M5 5l10 10M15 5L5 15"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+      </svg>
+    </button>
+  </header>
+  <ng-content />
+  <ng-content select="[dialogActions]" />
+</dialog>

@@ -11,7 +11,6 @@ import { Panel } from '../../shared/ui/panel/panel';
   selector: 'app-ui-gallery-page',
   imports: [Button, Dialog, IconButton, Panel],
   templateUrl: './ui-gallery-page.html',
-  styleUrl: './ui-gallery-page.scss',
 })
 export class UiGalleryPage {
   protected readonly toaster = inject(Toaster);

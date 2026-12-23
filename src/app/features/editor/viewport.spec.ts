@@ -1,0 +1,60 @@
+import { View, fitView, panView, resizeView, zoomView } from './viewport';
+
+const board = { width: 1200, height: 1600 };
+const viewport = { width: 1000, height: 912 };
+
+const boardPointAt = (view: View, x: number, y: number) => ({
+  x: (x - view.x) / view.scale,
+  y: (y - view.y) / view.scale,
+});
+
+describe('viewport', () => {
+  it('fits the whole board in the middle', () => {
+    expect(fitView(board, viewport)).toEqual({ scale: 0.5, x: 200, y: 32 });
+  });
+
+  it('still gives a usable view when there is no room', () => {
+    expect(fitView(board, { width: 0, height: 0 }).scale).toBeGreaterThan(0);
+  });
+
+  it('keeps the middle of the viewport still while zooming', () => {
+    const before = fitView(board, viewport);
+    const after = zoomView(before, 1.25, board, viewport);
+    expect(after.scale).toBeCloseTo(0.625);
+    const was = boardPointAt(before, 500, 456);
+    const is = boardPointAt(after, 500, 456);
+    expect(is.x).toBeCloseTo(was.x);
+    expect(is.y).toBeCloseTo(was.y);
+  });
+
+  it('limits zoom in both directions', () => {
+    const view = fitView(board, viewport);
+    expect(zoomView(view, 1000, board, viewport).scale).toBe(4);
+    expect(zoomView(view, 0.0001, board, viewport).scale).toBe(0.1);
+  });
+
+  it('never zooms in when asked to zoom out of a tiny window', () => {
+    const tiny = { width: 100, height: 100 };
+    const view = fitView(board, tiny);
+    expect(zoomView(view, 0.8, board, tiny).scale).toBeLessThanOrEqual(view.scale);
+  });
+
+  it('pans, but never loses the board', () => {
+    const view = fitView(board, viewport);
+    expect(panView(view, 10, -20, board, viewport)).toEqual({ scale: 0.5, x: 210, y: 12 });
+    expect(panView(view, 9999, 9999, board, viewport)).toEqual({ scale: 0.5, x: 936, y: 848 });
+    expect(panView(view, -9999, -9999, board, viewport)).toEqual({
+      scale: 0.5,
+      x: -536,
+      y: -736,
+    });
+  });
+
+  it('keeps the same board point in the middle when the window resizes', () => {
+    const view = { scale: 1, x: -100, y: -300 };
+    const to = { width: 700, height: 500 };
+    const resized = resizeView(view, viewport, to, board);
+    expect(resized.scale).toBe(1);
+    expect(boardPointAt(resized, 350, 250)).toEqual(boardPointAt(view, 500, 456));
+  });
+});

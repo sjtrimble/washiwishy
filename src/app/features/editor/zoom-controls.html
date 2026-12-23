@@ -1,0 +1,23 @@
+<button appIconButton type="button" label="Zoom out" (click)="store.zoomOut()">
+  <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+    <path d="M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+  </svg>
+</button>
+<output aria-label="Zoom level">{{ store.zoomPercent() }}%</output>
+<button appIconButton type="button" label="Zoom in" (click)="store.zoomIn()">
+  <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+    <path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+  </svg>
+</button>
+<button appIconButton type="button" label="Fit board to window" (click)="store.fit()">
+  <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+    <path
+      d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </svg>
+</button>

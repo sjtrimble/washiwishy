@@ -22,7 +22,7 @@ describe('App', () => {
   it.each([
     ['/', 'Your boards', 'Boards | washiwishy'],
     ['/boards', 'Your boards', 'Boards | washiwishy'],
-    ['/boards/abc', 'Board abc', 'Board | washiwishy'],
+    ['/boards/abc', 'Sample board', 'Board | washiwishy'],
     ['/ui', 'UI components', 'UI components | washiwishy'],
     ['/nope', 'This page came unstuck', 'Page not found | washiwishy'],
   ])('routes %s to "%s"', async (url, heading, title) => {

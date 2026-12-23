@@ -1,0 +1,21 @@
+app-board-view {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--color-surface-sunken);
+
+  // Out of the flow, so the canvas can never hold the area open when the window shrinks.
+  .surface {
+    position: absolute;
+    inset: 0;
+  }
+
+  &.can-pan {
+    cursor: grab;
+    touch-action: none;
+  }
+
+  &.panning {
+    cursor: grabbing;
+  }
+}

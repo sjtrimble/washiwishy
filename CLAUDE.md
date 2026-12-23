@@ -31,15 +31,39 @@ Before calling a step done, run `lint`, `format:check`, `test:ci` and `build`.
 | `src/app/core/services` | App-wide services | `core` |
 | `src/app/shared/ui` | Reusable components with no board knowledge | `core`, `shared` |
 | `src/app/features/*` | One folder per screen or area. Features do not import each other | `core`, `shared` |
-| `src/styles` | Design tokens and base styles | |
+| `src/styles` | All SCSS except `shared/ui`. See Styles below | |
 
 ## Conventions
 
 - Standalone components, signals, zoneless change detection, SCSS. No NgModules, no SSR.
-- Use the tokens in `src/styles/_tokens.scss` instead of hard-coded colors, spacing or timing.
+- Component templates always live in their own `.html` file (`templateUrl`), however short. Test host components in `*.spec.ts` may stay inline.
+- Use the tokens in `src/styles/helpers/_tokens.scss` instead of hard-coded colors, spacing or timing.
 - Look: light, friendly, crafty paper. Controls stay quiet so the board stands out.
 - Show every shared component on `/ui`. That page is development-only: production builds replace `dev.routes.ts` with `dev.routes.prod.ts`.
 - Tests sit next to the code as `*.spec.ts` and run on Vitest.
+
+## Styles
+
+Styles never go inside a `.ts` file. Where they go depends on the component, and ESLint enforces it:
+
+- **`shared/ui`:** foundational building blocks. Each keeps its own `.scss` file beside it (`styleUrl`).
+- **Everything else,** including all of `features` and the app shell: styles go in `src/styles`. These components have no `styles` or `styleUrl`.
+
+The `src/styles` structure is based on [How to Structure SCSS in an Angular App](https://dev.to/stefaniefluin/how-to-structure-scss-in-an-angular-app-3376).
+
+| Folder | Holds |
+|---|---|
+| `helpers` | Design tokens, and mixins when needed |
+| `base` | Reset, page layout, typography |
+| `modules` | Pieces of the app shell and features, one file each: header, board view, zoom controls |
+| `pages` | Styles for one page only. Use sparingly |
+
+- Each folder has a directory file, such as `modules/_modules-dir.scss`. Add every new stylesheet to it.
+- `styles.scss` loads the directory files in this order: helpers, base, modules, pages.
+- Before adding a stylesheet, check whether a `shared/ui` component or existing module already covers it.
+- Styles in `src/styles` are global, so nest a component's rules under its selector, such as `app-zoom-controls { ... }`. Use `>` where a rule must not reach projected content.
+- `ng generate component` creates no stylesheet by default. For `shared/ui`, add `--style=scss`.
+- Use `@use`, not `@import`, which Sass has deprecated.
 
 ## Key decisions
 
@@ -60,8 +84,8 @@ Each board gets a print shape when it is created. If boards can be any shape, pr
 
 | Preset | Ratio | Print sizes |
 |---|---|---|
-| Portrait (default) | 3:4 | 12x16, 18x24 in |
-| Landscape | 4:3 | 16x12, 24x18 in |
+| Landscape (default) | 4:3 | 16x12, 24x18 in |
+| Portrait | 3:4 | 12x16, 18x24 in |
 | Square | 1:1 | 12x12, 20x20 in |
 
 Confirm these against the printer's real catalog before Step 15.

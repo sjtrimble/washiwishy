@@ -1,0 +1,63 @@
+app-background-picker {
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-2);
+  }
+
+  .patterns {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-3) var(--space-2);
+  }
+
+  .swatch,
+  .pattern {
+    padding: 0;
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+
+  .swatch,
+  .preview,
+  input {
+    height: var(--control-size);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-md);
+  }
+
+  .pattern {
+    display: grid;
+    gap: var(--space-1);
+    border: 0;
+    background: none;
+    font-size: var(--text-sm);
+  }
+
+  .preview {
+    height: calc(var(--control-size) * 1.5);
+  }
+
+  .custom {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  input {
+    width: var(--control-size);
+    padding: var(--space-1);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+
+  .swatch[aria-pressed='true'],
+  .pattern[aria-pressed='true'] .preview,
+  .selected input {
+    box-shadow:
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px var(--color-accent);
+  }
+}

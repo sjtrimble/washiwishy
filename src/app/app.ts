@@ -7,6 +7,5 @@ import { ToastOutlet } from './shared/ui/toast/toast-outlet';
   selector: 'app-root',
   imports: [RouterLink, RouterOutlet, ToastOutlet],
   templateUrl: './app.html',
-  styleUrl: './app.scss',
 })
 export class App {}

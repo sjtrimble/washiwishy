@@ -1,0 +1,12 @@
+// Page frame: header on top, the current page fills the rest.
+app-root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+app-root > main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}

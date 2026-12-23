@@ -3,7 +3,7 @@ import { Component, input } from '@angular/core';
 /** Square button holding one icon. The label is required because the icon has no text. */
 @Component({
   selector: 'button[appIconButton]',
-  template: '<ng-content />',
+  templateUrl: './icon-button.html',
   styleUrl: './icon-button.scss',
   host: {
     '[attr.aria-label]': 'label()',

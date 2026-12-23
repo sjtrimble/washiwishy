@@ -1,25 +1,18 @@
-import { Component, input } from '@angular/core';
+import { Component, inject } from '@angular/core';
 
-/** Placeholder. The canvas arrives in PLAN.md Step 2. */
+import { BackgroundPicker } from './background-picker';
+import { BoardCanvas } from './board-canvas';
+import { BoardView } from './board-view';
+import { EditorStore } from './editor-store';
+import { ZoomControls } from './zoom-controls';
+
+/** Shows one sample board for every id until PLAN.md Step 9 adds saved boards. */
 @Component({
   selector: 'app-editor-page',
-  template: `
-    <h1>Board {{ id() }}</h1>
-    <p>The editor will live here soon.</p>
-  `,
-  styles: `
-    :host {
-      display: grid;
-      gap: var(--space-3);
-      padding: var(--space-6) var(--space-5);
-    }
-
-    p {
-      color: var(--color-ink-muted);
-    }
-  `,
+  imports: [BackgroundPicker, BoardView, ZoomControls],
+  providers: [EditorStore, BoardCanvas],
+  templateUrl: './editor-page.html',
 })
 export class EditorPage {
-  /** Bound from the :id route parameter. */
-  readonly id = input.required<string>();
+  protected readonly store = inject(EditorStore);
 }
