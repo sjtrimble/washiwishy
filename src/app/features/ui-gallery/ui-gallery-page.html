@@ -1,0 +1,76 @@
+<h1>UI components</h1>
+
+<app-panel heading="Button">
+  <div class="row">
+    <button appButton type="button" variant="primary">Primary</button>
+    <button appButton type="button">Secondary</button>
+    <button appButton type="button" variant="ghost">Ghost</button>
+    <button appButton type="button" variant="danger">Danger</button>
+    <button appButton type="button" variant="primary" disabled>Disabled</button>
+  </div>
+</app-panel>
+
+<app-panel heading="Icon button">
+  <div class="row">
+    <button appIconButton type="button" label="Add">
+      <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+        <path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </svg>
+    </button>
+    <button
+      appIconButton
+      type="button"
+      label="Star"
+      [pressed]="starred()"
+      (click)="starred.set(!starred())"
+    >
+      <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+        <path
+          d="M10 2.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2-4.6-2.5-4.6 2.5.9-5.2L2.5 8l5.2-.7z"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </button>
+    <button appIconButton type="button" label="Disabled example" disabled>
+      <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+        <path d="M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </svg>
+    </button>
+  </div>
+</app-panel>
+
+<app-panel heading="Panel">
+  <button appButton panelActions type="button" variant="ghost">Action</button>
+  <p>A titled surface with room for an action in the corner.</p>
+</app-panel>
+
+<app-panel heading="Dialog">
+  <div class="row">
+    <button appButton type="button" (click)="dialogOpen.set(true)">Open dialog</button>
+  </div>
+</app-panel>
+
+<app-panel heading="Toast">
+  <div class="row">
+    <button appButton type="button" (click)="toaster.show('Here is a tip')">Info</button>
+    <button appButton type="button" (click)="toaster.show('Board saved', 'success')">
+      Success
+    </button>
+    <button appButton type="button" (click)="toaster.show('That file did not load', 'error')">
+      Error
+    </button>
+  </div>
+</app-panel>
+
+<app-dialog heading="Peel this off?" [(open)]="dialogOpen">
+  <p>Dialogs close with Escape, the close button, or one of these.</p>
+  <div dialogActions>
+    <button appButton type="button" (click)="dialogOpen.set(false)">Keep it</button>
+    <button appButton type="button" variant="danger" (click)="dialogOpen.set(false)">
+      Peel it off
+    </button>
+  </div>
+</app-dialog>
