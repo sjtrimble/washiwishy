@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import Konva from 'konva';
 
-import { BoardItem, ImageItem, MultiPolygon, TapeItem } from '../../core/models/board';
+import { BoardItem, ImageItem, MultiPolygon, TapeItem, TextItem } from '../../core/models/board';
 import { AssetLibrary } from '../../core/services/asset-library';
 import { newId } from '../../core/services/new-id';
 import { Toaster } from '../../core/services/toaster';
@@ -23,6 +23,9 @@ import { CUT_MESSAGES } from './lasso';
 import { regionBounds } from './regions';
 import { TAPE_DESIGNS, TAPE_WIDTH, findTape } from './tape-designs';
 import { stripBetween, tornOutline } from './tape-strips';
+import { TextFonts } from './text-fonts';
+import { textHeight } from './text-layout';
+import { paintText, rulerFor } from './text-painter';
 import { Point, Size, toBoardPoint } from './viewport';
 
 const PLACEHOLDER_SIDE = 200;
@@ -45,6 +48,8 @@ const THUMBNAIL_SIDE = 640;
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 /** Handles for a single strip of tape, which only changes length. */
 const TAPE_ENDS = ['middle-left', 'middle-right'];
+/** The sides of words change where lines break. The corners scale everything. */
+const TEXT_HANDLES = [...CORNERS, ...TAPE_ENDS];
 
 /** Keeps tape and background images apart, whatever their ids are. */
 const tapeKey = (tapeId: string) => `tape:${tapeId}`;
@@ -62,6 +67,7 @@ export class BoardCanvas {
   private readonly destroyRef = inject(DestroyRef);
   private readonly library = inject(AssetLibrary);
   private readonly toaster = inject(Toaster);
+  private readonly fonts = inject(TextFonts);
 
   private readonly tileImages = signal<ReadonlyMap<string, HTMLImageElement>>(new Map());
   private readonly tiles = new Map<string, HTMLCanvasElement>();
@@ -73,10 +79,15 @@ export class BoardCanvas {
   /** Assets that could not be loaded. */
   private readonly brokenPictures = signal<ReadonlySet<string>>(new Set());
 
+  private readonly hasText = computed(() =>
+    this.store.board().items.some(({ kind }) => kind === 'text'),
+  );
+
   /** True once everything on the board can be drawn, except pictures that are broken. */
   readonly ready = computed(
     () =>
       this.tileImages().size === BACKGROUND_PATTERNS.length + TAPE_DESIGNS.length &&
+      (!this.hasText() || this.fonts.ready()) &&
       this.store
         .board()
         .items.every(
@@ -129,6 +140,12 @@ export class BoardCanvas {
     boundBoxFunc: (from, to) => {
       if (this.transformer.getActiveAnchor() === 'rotater') {
         return to;
+      }
+      const words = this.loneText();
+      if (words && this.isSideHandle()) {
+        // Room for about one letter.
+        const narrowest = words.getAttr('item').fontSize * this.store.view().scale;
+        return to.width < narrowest && to.width < from.width ? from : to;
       }
       const tooSmall = this.isLoneTape()
         ? to.width < to.height
@@ -200,6 +217,11 @@ export class BoardCanvas {
       },
       () => this.drawItems(),
       () => this.loadPictures(),
+      () => {
+        if (this.hasText()) {
+          void this.fonts.load();
+        }
+      },
       () => this.drawPlaceholders(color('--color-surface'), color('--color-line-strong')),
     ];
     const effects = draw.map((run) => effect(run, { injector: this.injector }));
@@ -293,6 +315,12 @@ export class BoardCanvas {
       }
     });
 
+    this.itemGroup.on<'pointerdblclick'>('pointerdblclick', ({ evt, target }) => {
+      if (evt.button === 0 && !evt.shiftKey) {
+        this.store.editText(target.id());
+      }
+    });
+
     this.itemGroup.on('dragstart', () => (dragged = this.store.selection()));
     // Alt can be pressed or let go at any time during the drag.
     this.itemGroup.on<'dragmove'>('dragmove', ({ evt }) => {
@@ -323,6 +351,13 @@ export class BoardCanvas {
         const [node] = this.transformer.nodes();
         node.setAttrs({ width: node.width() * node.scaleX(), scaleX: 1, scaleY: 1 });
       }
+      const words = this.loneText();
+      if (words && this.isSideHandle()) {
+        const item: TextItem = words.getAttr('item');
+        const width = words.width() * words.scaleX();
+        const height = textHeight({ ...item, width }, rulerFor(item.font));
+        words.setAttrs({ width, height, scaleX: 1, scaleY: 1 });
+      }
     });
     this.transformer.on('transformend', () => {
       this.store.placeItems(
@@ -334,6 +369,9 @@ export class BoardCanvas {
           width: node.width() * node.scaleX(),
           height: node.height() * node.scaleX(),
           rotation: node.rotation(),
+          ...(node.name() === 'text' && {
+            fontSize: node.getAttr('item').fontSize * node.scaleX(),
+          }),
         })),
       );
       this.drawItems();
@@ -505,6 +543,8 @@ export class BoardCanvas {
     for (const item of items) {
       if (item.kind === 'image') {
         this.drawImage(item, pictures.get(item.assetId));
+      } else if (item.kind === 'text') {
+        this.drawText(item);
       } else {
         this.drawTape(item);
       }
@@ -517,7 +557,9 @@ export class BoardCanvas {
       selected.some((node, index) => node !== attached[index])
     ) {
       this.transformer.nodes(selected);
-      this.transformer.enabledAnchors(this.isLoneTape() ? TAPE_ENDS : CORNERS);
+      this.transformer.enabledAnchors(
+        this.isLoneTape() ? TAPE_ENDS : this.loneText() ? TEXT_HANDLES : CORNERS,
+      );
     }
   }
 
@@ -525,6 +567,16 @@ export class BoardCanvas {
   private isLoneTape(): boolean {
     const nodes = this.transformer.nodes();
     return nodes.length === 1 && nodes[0].name() === 'tape';
+  }
+
+  /** The node of the selected words, when nothing else is selected. */
+  private loneText(): Konva.Node | null {
+    const [node, ...others] = this.transformer.nodes();
+    return node?.name() === 'text' && others.length === 0 ? node : null;
+  }
+
+  private isSideHandle(): boolean {
+    return TAPE_ENDS.includes(this.transformer.getActiveAnchor() ?? '');
   }
 
   private drawImage(item: ImageItem, image: ImageBitmap | undefined): void {
@@ -677,6 +729,36 @@ export class BoardCanvas {
       fillPatternScale: { x: size / resolution, y: size / resolution },
       fillPriority: 'pattern',
     });
+  }
+
+  private drawText(item: TextItem): void {
+    const node = this.nodeFor(
+      item,
+      () =>
+        new Konva.Shape({
+          name: 'text',
+          // Reads the width from the shape, which changes while a side is dragged.
+          sceneFunc: ({ _context }, shape) =>
+            paintText(_context, { ...shape.getAttr('item'), width: shape.width() }),
+          // The whole box, because thin letters are hard to press.
+          hitFunc: (context, shape) => {
+            context.beginPath();
+            context.rect(0, 0, shape.width(), shape.height());
+            context.closePath();
+            context.fillStrokeShape(shape);
+          },
+          // Never painted, but without a fill the item would ignore the pointer.
+          fill: 'black',
+        }),
+    );
+    // While words are edited, the text box shows them instead.
+    const edited = this.store.editedText()?.id === item.id && !this.exporting;
+    node.setAttrs({
+      item,
+      opacity: this.opacityOf(item),
+      visible: this.fonts.ready() && !edited,
+    });
+    this.placeNode(node, item);
   }
 
   /** The node that shows an item, made on first use. */

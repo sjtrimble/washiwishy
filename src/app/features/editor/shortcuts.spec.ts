@@ -30,6 +30,14 @@ describe('shortcuts', () => {
     expect(press({ key: 'l', metaKey: true })).toBeNull();
   });
 
+  it('adds words with T alone, leaving Cmd+T to the browser', () => {
+    expect(press({ key: 't' })).toEqual({ action: 'words' });
+    expect(press({ key: 'T' })).toEqual({ action: 'words' });
+    expect(press({ key: 'T', shiftKey: true })).toBeNull();
+    expect(press({ key: 't', metaKey: true })).toBeNull();
+    expect(press({ key: 't', ctrlKey: true })).toBeNull();
+  });
+
   it('picks up the crop tool with C alone, leaving copy to the browser', () => {
     expect(press({ key: 'c' })).toEqual({ action: 'crop' });
     expect(press({ key: 'C' })).toEqual({ action: 'crop' });

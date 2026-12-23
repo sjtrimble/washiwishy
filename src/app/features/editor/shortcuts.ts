@@ -11,7 +11,7 @@ import { Cutter } from './cut-pictures';
 import { LayerMove } from './layers';
 
 export type Shortcut =
-  | { action: 'remove' | 'duplicate' | 'deselect' | 'undo' | 'redo' | Cutter | 'help' }
+  | { action: 'remove' | 'duplicate' | 'deselect' | 'undo' | 'redo' | Cutter | 'words' | 'help' }
   | { action: 'selectTool' | 'selectAll' | 'zoomIn' | 'zoomOut' | 'zoomToFullSize' | 'fit' }
   | { action: 'layer'; move: LayerMove }
   | { action: 'nudge'; dx: number; dy: number };
@@ -85,6 +85,9 @@ export function shortcutFor(
     case 'c':
     case 'C':
       return event.shiftKey ? null : { action: 'crop' };
+    case 't':
+    case 'T':
+      return event.shiftKey ? null : { action: 'words' };
     case 'v':
     case 'V':
       return event.shiftKey ? null : { action: 'selectTool' };
@@ -162,6 +165,7 @@ export const SHORTCUT_GROUPS: readonly { heading: string; shortcuts: readonly Sh
       },
       { label: 'Lasso the selected picture', combos: [['L']] },
       { label: 'Crop the selected picture', combos: [['C']] },
+      { label: 'Add words', combos: [['T']] },
       { label: 'Copy', combos: [['Mod', 'C']] },
       { label: 'Cut', combos: [['Mod', 'X']] },
       { label: 'Paste', combos: [['Mod', 'V']] },

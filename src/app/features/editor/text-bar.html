@@ -1,0 +1,31 @@
+@if (store.activeTexts().length > 0) {
+  <div class="card">
+    <div class="fonts" role="group" aria-label="Font">
+      @for (option of fonts; track option.id) {
+        <button
+          type="button"
+          [style.font-family]="option.family"
+          [style.font-weight]="option.weight"
+          [attr.aria-label]="option.name"
+          [title]="option.name"
+          [attr.aria-pressed]="font() === option.id"
+          (click)="store.styleText({ font: option.id })"
+        >
+          Abc
+        </button>
+      }
+    </div>
+    <div class="colors" role="group" aria-label="Text color">
+      @for (option of colors; track option.value) {
+        <button
+          type="button"
+          [style.background-color]="option.value"
+          [attr.aria-label]="option.name + ' text'"
+          [title]="option.name"
+          [attr.aria-pressed]="color() === option.value"
+          (click)="store.styleText({ color: option.value })"
+        ></button>
+      }
+    </div>
+  </div>
+}

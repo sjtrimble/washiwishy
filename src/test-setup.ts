@@ -4,9 +4,18 @@
 const blankPixels = (_x: number, _y: number, width: number, height: number) => ({
   data: new Uint8ClampedArray(width * height * 4),
 });
-const context = new Proxy({ getImageData: blankPixels } as Record<PropertyKey, unknown>, {
-  get: (target, key) => (key in target ? target[key] : () => undefined),
+// Every character is half as wide as the font is high, at the size that words are measured in.
+const measureText = (text: string) => ({
+  width: text.length * 50,
+  fontBoundingBoxAscent: 90,
+  fontBoundingBoxDescent: 30,
 });
+const context = new Proxy(
+  { getImageData: blankPixels, measureText } as Record<PropertyKey, unknown>,
+  {
+    get: (target, key) => (key in target ? target[key] : () => undefined),
+  },
+);
 HTMLCanvasElement.prototype.getContext = (() =>
   context) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 
@@ -21,6 +30,13 @@ globalThis.ResizeObserver ??= class {
     // As above.
   }
 };
+
+globalThis.FontFace ??= class {
+  async load() {
+    return this;
+  }
+} as unknown as typeof FontFace;
+Object.defineProperty(document, 'fonts', { configurable: true, value: { add: () => undefined } });
 
 Element.prototype.setPointerCapture ??= () => undefined;
 

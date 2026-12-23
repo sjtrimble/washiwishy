@@ -1,0 +1,22 @@
+@if (store.editedText(); as item) {
+  <textarea
+    #field
+    aria-label="Words"
+    placeholder="Type something"
+    spellcheck="false"
+    [attr.maxlength]="maxLength"
+    [value]="item.text"
+    [style.width.px]="item.width"
+    [style.height.px]="item.height"
+    [style.transform]="transform()"
+    [style.color]="item.color"
+    [style.font-family]="font().family"
+    [style.font-weight]="font().weight"
+    [style.font-size.px]="item.fontSize"
+    [style.line-height]="lineHeight"
+    [style.--zoom]="store.view().scale"
+    (input)="store.typeText(field.value)"
+    (scroll)="field.scrollTop = 0"
+    (focusout)="leave($event)"
+  ></textarea>
+}

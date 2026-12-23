@@ -16,6 +16,7 @@ import { EditorStore } from './editor-store';
 import { isTextEntry } from './shortcuts';
 import { tapeCursor } from './tape-cursor';
 import { findTape } from './tape-designs';
+import { TextEditor } from './text-editor';
 import { Point, toBoardPoint, wheelZoomFactor } from './viewport';
 
 const CONTROLS = 'input, button, a, dialog';
@@ -31,7 +32,7 @@ interface PinchEvent extends Event {
 /** The area the board is drawn in. Reports its size, and handles panning and zooming by hand. */
 @Component({
   selector: 'app-board-view',
-  imports: [AddPictures],
+  imports: [AddPictures, TextEditor],
   templateUrl: './board-view.html',
   host: {
     '[class.can-pan]': 'spaceHeld()',
@@ -63,7 +64,10 @@ export class BoardView {
   private readonly surface = viewChild.required<ElementRef<HTMLDivElement>>('surface');
 
   protected readonly empty = computed(
-    () => this.store.board().items.length === 0 && this.store.placeholders().length === 0,
+    () =>
+      this.store.board().items.length === 0 &&
+      this.store.placeholders().length === 0 &&
+      !this.store.editedText(),
   );
   /** A roll of the picked tape. Unset without one. */
   protected readonly tapeCursor = computed(() => {

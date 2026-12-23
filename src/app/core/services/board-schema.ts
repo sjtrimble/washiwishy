@@ -1,13 +1,16 @@
 import { Board } from '../models/board';
 
 /** Goes up whenever saved boards change shape. Add a migration from the old version with it. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 type SavedBoard = Record<string, unknown> & { schemaVersion: number };
 type Migration = (board: SavedBoard) => Record<string, unknown>;
 
 /** Each entry turns a board of that version into the next version. */
-const MIGRATIONS: Readonly<Record<number, Migration>> = {};
+const MIGRATIONS: Readonly<Record<number, Migration>> = {
+  // Version 2 added words. The new number keeps older versions of the app from opening them.
+  1: (board) => board,
+};
 
 /** The board was saved by a newer version of the app, for example in another tab. */
 export class NewerBoardError extends Error {}

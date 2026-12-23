@@ -7,6 +7,9 @@ import { Size } from './viewport';
 /** The tools that cut one selected picture. */
 export type Cutter = 'lasso' | 'crop';
 
+/** Shown when someone tries to cut words. */
+export const WORDS_MESSAGE = "Words can't be cut or cropped. Select a picture instead.";
+
 /** True when part of the picture is hidden. */
 export function isCut(item: BoardItem): item is ImageItem {
   return item.kind === 'image' && item.region !== null;

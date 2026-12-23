@@ -47,4 +47,19 @@ export interface TapeItem extends BaseItem {
   tapeId: string;
 }
 
-export type BoardItem = ImageItem | TapeItem;
+export type TextStyle = 'plain' | 'note' | 'magazine';
+
+export interface TextItem extends BaseItem {
+  kind: 'text';
+  text: string;
+  style: TextStyle;
+  /** A font in the registry, text-styles.ts. */
+  font: string;
+  color: string;
+  /** Board units. The width decides where lines break, and the height follows from both. */
+  fontSize: number;
+  /** Picks the random look of a magazine cutout. */
+  seed: number;
+}
+
+export type BoardItem = ImageItem | TapeItem | TextItem;

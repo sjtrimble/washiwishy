@@ -8,6 +8,11 @@ describe('migrateBoard', () => {
     expect(migrateBoard(board)).toBe(board);
   });
 
+  it('opens boards from before words were added', () => {
+    const { schemaVersion, ...board } = newBoard('Trip', 'square');
+    expect(migrateBoard({ ...board, schemaVersion: 1 })).toEqual({ ...board, schemaVersion });
+  });
+
   it('runs every migration in order, without changing the saved board', () => {
     const saved = { schemaVersion: 1, title: 'Trip' };
     const migrations = {

@@ -6,10 +6,13 @@ import { regionBounds } from './regions';
 import { Point, Rect, Size, clamp } from './viewport';
 
 /** The part of an item that moving, resizing and rotating can change. */
-export type Placement = Pick<BaseItem, 'id' | 'x' | 'y' | 'width' | 'height' | 'rotation'>;
+export type Placement = Pick<BaseItem, 'id' | 'x' | 'y' | 'width' | 'height' | 'rotation'> & {
+  /** Only for words. */
+  fontSize?: number;
+};
 
 /** What it takes to know where an item can be seen. A cut picture has a region. */
-type Visible = Omit<Placement, 'id'> & { region?: MultiPolygon | null };
+type Visible = Omit<Placement, 'id' | 'fontSize'> & { region?: MultiPolygon | null };
 
 /** New pictures take up at most this share of the board, leaving room for others. */
 const MAX_SHARE = 0.5;

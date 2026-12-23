@@ -1,6 +1,13 @@
 import { Injectable, computed, signal } from '@angular/core';
 
-import { Background, Board, BoardItem, ImageItem, TapeItem } from '../../core/models/board';
+import {
+  Background,
+  Board,
+  BoardItem,
+  ImageItem,
+  TapeItem,
+  TextItem,
+} from '../../core/models/board';
 import { newBoard } from '../../core/services/new-board';
 import { newId } from '../../core/services/new-id';
 import { CropShape, cropBetween } from './crop';
@@ -15,15 +22,19 @@ import {
 import { Gesture, History, record, redo, startHistory, undo } from './history';
 import {
   Placement,
+  centerOf,
   copiesAt,
   copiesOf,
   duplicatesOf,
+  freeSpot,
   keepCenterOnBoard,
   moveItems,
   placeItems,
 } from './items';
 import { CutProblem, cutWithLasso } from './lasso';
 import { LayerMove, canReorder, reorder } from './layers';
+import { withFittingHeight } from './text-painter';
+import { NEW_TEXT_SIZE, NEW_TEXT_WIDTH, PLAIN_FONTS, TEXT_COLORS } from './text-styles';
 import {
   Point,
   Size,
@@ -59,6 +70,8 @@ export class EditorStore {
   private readonly shapeToCrop = signal<CropShape>('rectangle');
   /** The two parts of the latest cut, until something else is selected. */
   private readonly lastCut = signal<{ cutoutId: string; scrapId: string } | null>(null);
+  /** Words being typed. They join the board, as one step, when editing ends. */
+  private readonly draft = signal<{ item: TextItem; isNew: boolean } | null>(null);
   /** What was copied, where the next paste starts from. */
   private copied: readonly BoardItem[] = [];
   private readonly placeholderState = signal<readonly Placeholder[]>([]);
@@ -104,6 +117,17 @@ export class EditorStore {
     const cutouts = this.selectedItems().filter(canHaveBorder);
     return cutouts.length > 0 ? cutouts.every((cutout) => cutout.paperBorder) : null;
   });
+  readonly editedText = computed(() => this.draft()?.item ?? null);
+  /** The words that font and color choices apply to. Empty when anything else is selected too. */
+  readonly activeTexts = computed<readonly TextItem[]>(() => {
+    const edited = this.editedText();
+    const items = this.selectedItems();
+    const texts = items.filter((item) => item.kind === 'text');
+    return edited ? [edited] : texts.length === items.length ? texts : [];
+  });
+  readonly hasWordsSelected = computed(
+    () => this.editedText() !== null || this.selectedItems().some(({ kind }) => kind === 'text'),
+  );
   readonly placeholders = this.placeholderState.asReadonly();
 
   /** Replaces the empty board that the editor starts with. */
@@ -238,6 +262,92 @@ export class EditorStore {
   addTape(strip: TapeItem): void {
     this.pickTape(null);
     this.addItems([strip]);
+  }
+
+  /** Starts new words in the middle of the visible board. The fonts must be loaded. */
+  addText(): void {
+    if (this.draft()) {
+      return;
+    }
+    this.putToolsAway();
+    this.select([]);
+    const board = this.board();
+    const center = freeSpot(this.visibleCenter(), board.items.map(centerOf), board);
+    const item = withFittingHeight({
+      kind: 'text',
+      id: newId(),
+      text: '',
+      style: 'plain',
+      font: PLAIN_FONTS[0].id,
+      color: TEXT_COLORS[0].value,
+      fontSize: NEW_TEXT_SIZE,
+      seed: Math.floor(Math.random() * 2 ** 32),
+      x: center.x - NEW_TEXT_WIDTH / 2,
+      y: center.y,
+      width: NEW_TEXT_WIDTH,
+      height: 0,
+      rotation: 0,
+    });
+    this.draft.set({ item: { ...item, y: center.y - item.height / 2 }, isNew: true });
+  }
+
+  /** Does nothing for anything but words. */
+  editText(id: string): void {
+    const item = this.board().items.find((candidate) => candidate.id === id);
+    if (item?.kind === 'text') {
+      this.select([]);
+      this.draft.set({ item, isNew: false });
+    }
+  }
+
+  typeText(text: string): void {
+    this.draft.update(
+      (draft) => draft && { ...draft, item: withFittingHeight({ ...draft.item, text }) },
+    );
+  }
+
+  /** Puts the words on the board and selects them. Words without any letters are removed. */
+  finishText(): void {
+    const draft = this.draft();
+    if (!draft) {
+      return;
+    }
+    this.draft.set(null);
+    const text = draft.item.text.trimEnd();
+    const { id } = draft.item;
+    if (text === '') {
+      this.changeItems((items) => items.filter((item) => item.id !== id));
+      return;
+    }
+    const board = this.board();
+    const finished = keepCenterOnBoard(withFittingHeight({ ...draft.item, text }), board);
+    if (draft.isNew) {
+      this.addItems([finished]);
+      return;
+    }
+    this.changeItems((items) =>
+      items.map((item) => (item.id === id && !sameWords(item, finished) ? finished : item)),
+    );
+    this.select([id]);
+  }
+
+  /** Changes the words being edited, or else all selected words. */
+  styleText(style: Partial<Pick<TextItem, 'font' | 'color'>>): void {
+    const draft = this.draft();
+    if (draft) {
+      this.draft.set({ ...draft, item: withFittingHeight({ ...draft.item, ...style }) });
+      return;
+    }
+    const ids = this.selection();
+    this.changeItems((items, board) =>
+      items.map((item) => {
+        if (item.kind !== 'text' || !ids.includes(item.id)) {
+          return item;
+        }
+        const styled = withFittingHeight({ ...item, ...style });
+        return sameWords(item, styled) ? item : keepCenterOnBoard(styled, board);
+      }),
+    );
   }
 
   showPlaceholders(placeholders: readonly Placeholder[]): void {
@@ -395,6 +505,10 @@ export class EditorStore {
   zoomBy(factor: number, around?: Point): void {
     this.customView.set(zoomView(this.view(), factor, this.board(), this.viewport(), around));
   }
+}
+
+function sameWords(a: BoardItem, b: TextItem): boolean {
+  return a.kind === 'text' && a.text === b.text && a.font === b.font && a.color === b.color;
 }
 
 function sameBackground(a: Background, b: Background): boolean {

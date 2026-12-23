@@ -5,13 +5,14 @@ import { Board } from '../../core/models/board';
 import { newId } from '../../core/services/new-id';
 import { Toaster } from '../../core/services/toaster';
 import { AddPictures } from './add-pictures';
+import { AddWords } from './add-words';
 import { BackgroundPicker } from './background-picker';
 import { BoardCanvas } from './board-canvas';
 import { BoardSaver } from './board-saver';
 import { BoardView } from './board-view';
 import { ClearScraps } from './clear-scraps';
 import { CutBar } from './cut-bar';
-import { Cutter } from './cut-pictures';
+import { Cutter, WORDS_MESSAGE } from './cut-pictures';
 import { CutTools } from './cut-tools';
 import { EditorStore } from './editor-store';
 import { Gesture } from './history';
@@ -23,6 +24,7 @@ import { SaveStatus } from './save-status';
 import { isTextEntry, shortcutFor } from './shortcuts';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { TapeTray } from './tape-tray';
+import { TextBar } from './text-bar';
 import { ZoomControls } from './zoom-controls';
 
 /** Marks the clipboard as holding board items. The items themselves stay in the store. */
@@ -33,6 +35,7 @@ const COPIED_ITEMS = 'application/x-washiwishy-items';
   selector: 'app-editor-page',
   imports: [
     AddPictures,
+    AddWords,
     BackgroundPicker,
     BoardView,
     ClearScraps,
@@ -44,6 +47,7 @@ const COPIED_ITEMS = 'application/x-washiwishy-items';
     SaveStatus,
     ShortcutsDialog,
     TapeTray,
+    TextBar,
     ZoomControls,
   ],
   providers: [EditorStore, BoardCanvas, BoardSaver, PictureImporter],
@@ -71,6 +75,7 @@ export class EditorPage implements OnInit {
   private readonly toaster = inject(Toaster);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly boardView = viewChild.required(BoardView);
+  private readonly words = viewChild.required(AddWords);
 
   protected readonly filesOver = signal(false);
   protected readonly helpOpen = signal(false);
@@ -87,10 +92,12 @@ export class EditorPage implements OnInit {
 
   /** Saves everything now. False when that fails. */
   save(): Promise<boolean> {
+    this.store.finishText();
     return this.saver.flush();
   }
 
   protected warnUnsaved(event: Event): void {
+    this.store.finishText();
     if (this.saver.hasUnsaved()) {
       event.preventDefault();
     }
@@ -175,6 +182,10 @@ export class EditorPage implements OnInit {
     if (shortcut?.action === 'layer' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
     }
+    if (this.store.editedText() && shortcut?.action === 'deselect' && !event.isComposing) {
+      event.preventDefault();
+      return this.store.finishText();
+    }
     if (!shortcut || !this.boardHasKeys(event)) {
       return;
     }
@@ -203,6 +214,9 @@ export class EditorPage implements OnInit {
       case 'crop':
         event.preventDefault();
         return event.repeat ? undefined : this.toggleCutter(shortcut.action);
+      case 'words':
+        event.preventDefault();
+        return event.repeat ? undefined : void this.words().add();
       case 'duplicate':
         // Always, because the browser would bookmark the page.
         event.preventDefault();
@@ -244,14 +258,21 @@ export class EditorPage implements OnInit {
     }
   }
 
-  /** False while someone is typing, or a dialog or menu is open. */
+  /** False while someone is typing or editing words, or a dialog or menu is open. */
   private boardHasKeys(event: Event): boolean {
-    return !isTextEntry(event.target) && !this.helpOpen() && this.canvas.menuAt() === null;
+    return (
+      !isTextEntry(event.target) &&
+      !this.store.editedText() &&
+      !this.helpOpen() &&
+      this.canvas.menuAt() === null
+    );
   }
 
   private toggleCutter(cutter: Cutter): void {
     if (this.store.cuttable()) {
       this.store.pickCutter(this.store.cutter() === cutter ? null : cutter);
+    } else if (this.store.hasWordsSelected()) {
+      this.toaster.show(WORDS_MESSAGE);
     } else {
       this.toaster.show(
         cutter === 'lasso'

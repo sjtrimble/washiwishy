@@ -1,0 +1,26 @@
+app-text-editor textarea {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  // Same width on screen at any zoom.
+  outline: calc(2px / var(--zoom)) solid var(--color-accent);
+  outline-offset: calc(4px / var(--zoom));
+  background: none;
+  text-align: center;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  resize: none;
+  transform-origin: 0 0;
+  user-select: text;
+
+  &::placeholder {
+    color: inherit;
+    opacity: 0.5;
+  }
+}

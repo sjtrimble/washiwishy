@@ -2,12 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import Konva from 'konva';
 
-import { ImageItem } from '../../core/models/board';
+import { ImageItem, TextItem } from '../../core/models/board';
 import { AssetLibrary } from '../../core/services/asset-library';
 import { BoardRepository } from '../../core/services/board-repository';
 import { MemoryBoardRepository } from '../../core/services/memory-board-repository';
 import { newBoard } from '../../core/services/new-board';
 import { Toaster } from '../../core/services/toaster';
+import { WORDS_MESSAGE } from './cut-pictures';
 import { EditorPage } from './editor-page';
 import { centerOf } from './items';
 import { CUT_MESSAGES } from './lasso';
@@ -140,6 +141,132 @@ describe('EditorPage', () => {
     expect(Konva.stages).toHaveLength(0);
     expect(view.querySelector('canvas')).toBeNull();
     expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  describe('words', () => {
+    async function setupWords() {
+      const page = await setup();
+      const { fixture, element, store } = page;
+      const press = async (key: string, target: Element = document.body, init = {}) => {
+        const event = new KeyboardEvent('keydown', {
+          key,
+          bubbles: true,
+          cancelable: true,
+          ...init,
+        });
+        target.dispatchEvent(event);
+        await fixture.whenStable();
+        return event;
+      };
+      const field = () => element.querySelector<HTMLTextAreaElement>('app-text-editor textarea');
+      const type = async (text: string) => {
+        field()!.value = text;
+        field()!.dispatchEvent(new Event('input'));
+        await fixture.whenStable();
+      };
+      const start = async () => {
+        await press('t');
+        await vi.waitFor(() => expect(store.editedText()).not.toBeNull());
+        await fixture.whenStable();
+      };
+      return { ...page, press, field, type, start };
+    }
+
+    it('starts with T, ready to type, and finishes with Escape', async () => {
+      const { press, field, type, start, store, stage } = await setupWords();
+      await start();
+      expect(document.activeElement).toBe(field());
+      await type('Hello');
+      expect((await press('Escape', field()!)).defaultPrevented).toBe(true);
+      expect(field()).toBeNull();
+      expect(store.board().items).toMatchObject([{ kind: 'text', text: 'Hello' }]);
+      expect(stage.findOne('.text')!.visible()).toBe(true);
+    });
+
+    it('keeps shortcuts away from the board while someone types', async () => {
+      const { press, field, type, start, store } = await setupWords();
+      store.setBackground({ kind: 'color', value: '#ffffff' });
+      await start();
+      await type('Hello');
+      const board = store.board();
+      for (const key of ['t', 'v', 'l', 'c', '?', ']', 'Delete', 'ArrowLeft', 'Enter']) {
+        expect((await press(key, field()!)).defaultPrevented).toBe(false);
+      }
+      await press('z', field()!, { metaKey: true });
+      // Also with the focus on a font or color.
+      await press('z', document.body, { metaKey: true });
+      expect(store.board()).toBe(board);
+      expect(store.editedText()?.text).toBe('Hello');
+    });
+
+    it('keeps editing while a color is picked, and finishes on a press elsewhere', async () => {
+      const { fixture, button, field, type, start, store } = await setupWords();
+      await start();
+      await type('Hello');
+      button('Violet text').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      button('Violet text').click();
+      await fixture.whenStable();
+      expect(field()).not.toBeNull();
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      await fixture.whenStable();
+      expect(field()).toBeNull();
+      expect(store.board().items).toMatchObject([{ text: 'Hello', color: '#6a4dbd' }]);
+    });
+
+    it('opens words again with a double click, and hides the drawn ones meanwhile', async () => {
+      const { fixture, press, field, type, start, stage } = await setupWords();
+      await start();
+      await type('Hello');
+      await press('Escape', field()!);
+      const node = stage.findOne<Konva.Shape>('.text')!;
+      node.fire('pointerdblclick', { evt: new MouseEvent('pointerup') }, true);
+      await fixture.whenStable();
+      expect(field()!.value).toBe('Hello');
+      expect(node.visible()).toBe(false);
+    });
+
+    it('rewraps when a side is dragged, and scales when a corner is', async () => {
+      const { fixture, press, field, type, start, store, stage } = await setupWords();
+      await start();
+      await type('Dream big');
+      await press('Escape', field()!);
+      const [before] = store.board().items as TextItem[];
+      const transformer = stage.findOne<Konva.Transformer>('Transformer')!;
+      const node = transformer.nodes()[0];
+      const anchor = vi.spyOn(transformer, 'getActiveAnchor');
+
+      anchor.mockReturnValue('middle-right');
+      node.scaleX(200 / before.width);
+      transformer.fire('transform');
+      transformer.fire('transformend');
+      await fixture.whenStable();
+      const [narrow] = store.board().items as TextItem[];
+      expect(narrow.width).toBeCloseTo(200);
+      expect(narrow.fontSize).toBeCloseTo(before.fontSize);
+      expect(narrow.height).toBeCloseTo(before.height * 2);
+
+      anchor.mockReturnValue('bottom-right');
+      node.scale({ x: 1.5, y: 1.5 });
+      transformer.fire('transform');
+      transformer.fire('transformend');
+      const [large] = store.board().items as TextItem[];
+      expect(large.width).toBeCloseTo(300);
+      expect(large.fontSize).toBeCloseTo(before.fontSize * 1.5);
+      expect(large.height).toBeCloseTo(narrow.height * 1.5);
+    });
+
+    it('says that words cannot be cut, from the keys and the buttons', async () => {
+      const { button, press, field, type, start, store } = await setupWords();
+      const show = vi.spyOn(TestBed.inject(Toaster), 'show');
+      await start();
+      await type('Hello');
+      await press('Escape', field()!);
+      await press('l');
+      await press('c');
+      button('Lasso').click();
+      expect(show.mock.calls).toEqual([[WORDS_MESSAGE], [WORDS_MESSAGE], [WORDS_MESSAGE]]);
+      expect(store.cutter()).toBeNull();
+    });
   });
 
   describe('pictures', () => {

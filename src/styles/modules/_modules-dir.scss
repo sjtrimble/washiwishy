@@ -1,6 +1,7 @@
 // Pieces of the app shell and features. Components in shared/ui keep their own stylesheets.
 // Add a line here for every new stylesheet in this folder.
 @use 'add-pictures';
+@use 'add-words';
 @use 'background-picker';
 @use 'board-dialogs';
 @use 'board-view';
@@ -11,4 +12,6 @@
 @use 'save-status';
 @use 'shortcuts-dialog';
 @use 'tape-tray';
+@use 'text-bar';
+@use 'text-editor';
 @use 'zoom-controls';

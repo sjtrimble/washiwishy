@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 
-import { BoardItem } from '../../core/models/board';
+import { BoardItem, TextItem } from '../../core/models/board';
 import { EditorStore } from './editor-store';
+import { centerOf } from './items';
 import { fitView } from './viewport';
 
 describe('EditorStore', () => {
@@ -42,6 +43,96 @@ describe('EditorStore', () => {
 
     store.fit();
     expect(store.view()).toEqual(fitView(store.board(), store.viewport()));
+  });
+
+  describe('words', () => {
+    const write = (text: string) => {
+      store.addText();
+      store.typeText(text);
+      store.finishText();
+      return store.board().items.at(-1) as TextItem;
+    };
+
+    it('adds words in the middle as one step, however much is typed', () => {
+      const empty = store.board();
+      store.addText();
+      store.typeText('H');
+      store.typeText('Hi');
+      expect(store.board()).toBe(empty);
+      store.styleText({ color: '#ffffff' });
+      store.finishText();
+      const [item] = store.board().items;
+      expect(item).toMatchObject({ kind: 'text', text: 'Hi', color: '#ffffff', style: 'plain' });
+      expect(centerOf(item).x).toBeCloseTo(800);
+      expect(centerOf(item).y).toBeCloseTo(600);
+      expect(store.selection()).toEqual([item.id]);
+      store.undo();
+      expect(store.board()).toBe(empty);
+    });
+
+    it('leaves nothing behind when new words stay empty', () => {
+      store.addText();
+      store.typeText(' \n ');
+      store.finishText();
+      expect(store.board().items).toEqual([]);
+      expect(store.canUndo()).toBe(false);
+    });
+
+    it('edits in one step, removes emptied words, and ignores edits without a change', () => {
+      const item = write('Dream');
+      const written = store.board();
+      store.editText(item.id);
+      store.finishText();
+      expect(store.board()).toBe(written);
+
+      store.editText(item.id);
+      store.typeText('Dream big');
+      store.finishText();
+      expect(store.board().items[0]).toMatchObject({ id: item.id, text: 'Dream big' });
+      store.editText(item.id);
+      store.typeText('');
+      store.finishText();
+      expect(store.board().items).toEqual([]);
+      store.undo();
+      store.undo();
+      expect(store.board()).toBe(written);
+    });
+
+    it('grows downward as lines are added', () => {
+      const one = write('Hi');
+      store.editText(one.id);
+      store.typeText('Hi\nthere');
+      store.finishText();
+      const [two] = store.board().items;
+      expect(two.height).toBeCloseTo(one.height * 2);
+      expect(two.y).toBe(one.y);
+    });
+
+    it('changes the font or color of all selected words in one step', () => {
+      write('a');
+      write('b');
+      store.selectAll();
+      const before = store.board();
+      store.styleText({ font: 'abril-fatface' });
+      expect(store.activeTexts().map(({ font }) => font)).toEqual([
+        'abril-fatface',
+        'abril-fatface',
+      ]);
+      const styled = store.board();
+      store.styleText({ font: 'abril-fatface' });
+      expect(store.board()).toBe(styled);
+      store.undo();
+      expect(store.board()).toBe(before);
+    });
+
+    it('keeps words and their seed in a duplicate, and never cuts them', () => {
+      const { text, seed } = write('Hi');
+      store.duplicateSelected();
+      expect(store.board().items[1]).toMatchObject({ text, seed });
+      store.pickCutter('lasso');
+      expect(store.cutter()).toBeNull();
+      expect(store.hasWordsSelected()).toBe(true);
+    });
   });
 
   describe('undo and redo', () => {
