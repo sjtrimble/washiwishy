@@ -95,6 +95,13 @@ describe('BoardsPage', () => {
     expect(cleanups).toEqual([['photo']]);
   });
 
+  it('cheers people on when there are no boards', async () => {
+    const { element } = await setup([]);
+    const note = element.querySelector('li.note')!;
+    expect([...note.children].map(({ tagName }) => tagName)).toEqual(['IMG', 'P', 'BUTTON']);
+    expect(note.querySelector('img')!.alt).toBe('');
+  });
+
   it('creates a landscape board with a default name, and opens it', async () => {
     const { repository, navigate, press } = await setup([]);
     await press('Make your first board');

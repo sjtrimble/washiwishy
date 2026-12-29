@@ -1,0 +1,41 @@
+<h2>Drop it. Snip it. Stick it.</h2>
+<ol>
+  <li>
+    <div class="scene drop" aria-hidden="true">
+      <img class="lake" src="/landing/lake.svg" alt="" width="320" height="400" />
+      <svg class="pointer" viewBox="0 0 38 46" width="38" height="46">
+        <path d="M4 3L34 27L20 29L28 42L21 45L14 32L5 41Z" />
+      </svg>
+    </div>
+    <h3>Drop it</h3>
+    <p>Add your own photos, or copy a picture you love and paste it right onto your board.</p>
+  </li>
+  <li>
+    <div class="scene snip" aria-hidden="true">
+      <div class="photo"></div>
+      <img class="dog" src="/landing/dog.svg" alt="" width="300" height="320" />
+      <svg class="cut" viewBox="0 0 260 250" width="260" height="250">
+        <path
+          class="line"
+          d="M210 196C222 170 236 130 216 92C196 34 74 22 42 88C22 128 34 160 56 178C48 214 52 232 78 232H186"
+        />
+        <circle cx="232" cy="212" r="9" />
+        <circle cx="230" cy="238" r="9" />
+        <path d="M224 217L192 238M222 234L194 212" />
+      </svg>
+    </div>
+    <h3>Snip it</h3>
+    <p>Draw around the good part and cut it out, just like scissors and a stack of magazines.</p>
+  </li>
+  <li>
+    <div class="scene stick" aria-hidden="true">
+      <img class="window" src="/landing/window.svg" alt="" width="300" height="340" />
+      <img class="balloon" src="/landing/balloon.svg" alt="" width="240" height="334" />
+      @if (tape) {
+        <app-tape-strip [tape]="tape" [ratio]="4.6" />
+      }
+    </div>
+    <h3>Stick it</h3>
+    <p>Tape it down, layer it up, and shuffle things around until it feels like you.</p>
+  </li>
+</ol>

@@ -61,7 +61,7 @@ describe('App', () => {
       repository.boards.clear();
       const { url, heading, headerLinks } = await visit();
       expect(url).toBe('/');
-      expect(heading).toContain('Stick your dreams');
+      expect(heading).toContain('Make a wish');
       expect(headerLinks).toEqual(['/', '/boards']);
     });
 

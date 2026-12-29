@@ -22,22 +22,25 @@ describe('LandingPage', () => {
 
   afterEach(() => Object.assign(proto, original));
 
-  it('starts a first board and opens it', async () => {
-    const repository = new MemoryBoardRepository();
-    TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: BoardRepository, useValue: repository }],
-    });
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const fixture = TestBed.createComponent(LandingPage);
-    await fixture.whenStable();
-    const element: HTMLElement = fixture.nativeElement;
+  it.each(['app-landing-hero', 'app-landing-closing'])(
+    'starts a first board from %s',
+    async (part) => {
+      const repository = new MemoryBoardRepository();
+      TestBed.configureTestingModule({
+        providers: [provideRouter([]), { provide: BoardRepository, useValue: repository }],
+      });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const fixture = TestBed.createComponent(LandingPage);
+      await fixture.whenStable();
+      const element: HTMLElement = fixture.nativeElement;
 
-    element.querySelector<HTMLButtonElement>('app-landing-hero button')!.click();
-    await fixture.whenStable();
-    element.querySelector<HTMLButtonElement>('dialog[open] button[type=submit]')!.click();
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalledOnce());
+      element.querySelector<HTMLButtonElement>(`${part} button`)!.click();
+      await fixture.whenStable();
+      element.querySelector<HTMLButtonElement>('dialog[open] button[type=submit]')!.click();
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledOnce());
 
-    const [board] = repository.boards.values();
-    expect(navigate).toHaveBeenCalledWith(['/boards', board.id]);
-  });
+      const [board] = repository.boards.values();
+      expect(navigate).toHaveBeenCalledWith(['/boards', board.id]);
+    },
+  );
 });

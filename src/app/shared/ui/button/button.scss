@@ -54,6 +54,15 @@
   background: var(--color-danger-hover);
 }
 
+:host([data-variant='sunny']) {
+  background: var(--color-sunny);
+  color: var(--color-plum);
+}
+
+:host([data-variant='sunny']:hover) {
+  background: var(--color-sunny-hover);
+}
+
 :host(:disabled) {
   opacity: 0.5;
   pointer-events: none;

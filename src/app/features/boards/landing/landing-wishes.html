@@ -1,0 +1,11 @@
+<h2>Not sure what to wish for?</h2>
+<ul>
+  @for (wish of wishes; track wish.question) {
+    <li>
+      {{ wish.question }}
+      @if (wish.tape; as tape) {
+        <app-tape-strip [tape]="tape" [ratio]="4.6" />
+      }
+    </li>
+  }
+</ul>

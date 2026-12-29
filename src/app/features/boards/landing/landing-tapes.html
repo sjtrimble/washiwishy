@@ -1,0 +1,24 @@
+<div class="columns">
+  <div class="sample">
+    <img
+      src="/landing/lake.svg"
+      alt="A mountain lake picture taped to a board"
+      width="320"
+      height="400"
+    />
+    <app-tape-strip class="top" [tape]="chosen()" [ratio]="4.6" />
+    <app-tape-strip class="bottom" [tape]="chosen()" [ratio]="4.6" />
+  </div>
+  <div class="picker">
+    <h2>Pick a tape, any tape</h2>
+    <p>Five to start with, and none of them get stuck to your fingers. Tap one to try it on.</p>
+    <div class="tapes" role="group" aria-label="Tapes">
+      @for (tape of tapes; track tape.id) {
+        <button type="button" [attr.aria-pressed]="chosen() === tape" (click)="chosen.set(tape)">
+          <app-tape-strip [tape]="tape" [ratio]="4.6" />
+          {{ tape.name }}
+        </button>
+      }
+    </div>
+  </div>
+</div>

@@ -4,14 +4,34 @@ app-landing-page {
   overflow: clip;
 }
 
-app-landing-hero {
+app-landing-hero,
+app-landing-steps,
+app-landing-tapes,
+app-landing-wishes,
+app-landing-closing {
   display: block;
-  position: relative;
-  min-height: 790px;
-  background: radial-gradient(var(--color-dots) 1.6px, transparent 1.7px) 0 0 / 26px 26px;
   color: var(--color-plum);
   font-family: var(--font-welcome);
   font-weight: var(--weight-medium);
+}
+
+app-landing-steps,
+app-landing-tapes,
+app-landing-wishes {
+  h2 {
+    font-family: var(--font-round);
+    font-size: clamp(36px, 4.2vw, 58px);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+}
+
+app-landing-hero {
+  position: relative;
+  min-height: 790px;
+  background: radial-gradient(var(--color-dots) 1.6px, transparent 1.7px) 0 0 / 26px 26px;
 
   .words {
     display: flex;
@@ -29,7 +49,7 @@ app-landing-hero {
 
   h1 {
     font-family: var(--font-round);
-    font-size: clamp(46px, 5.6vw, 80px);
+    font-size: clamp(46px, 5.6vw, 72px);
     font-weight: 600;
     letter-spacing: -0.015em;
     line-height: 1.02;
@@ -238,5 +258,351 @@ app-hero-pile {
       top: 30px;
       width: 160px;
     }
+  }
+}
+
+app-landing-steps {
+  padding: 104px clamp(20px, 5vw, 80px);
+  background: var(--color-surface);
+
+  h2 {
+    text-align: center;
+  }
+
+  ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 48px 40px;
+    max-width: 1180px;
+    margin: 56px auto 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  h3 {
+    margin: 22px 0 14px;
+    font-family: var(--font-round);
+    font-size: 28px;
+    font-weight: 600;
+  }
+
+  p {
+    font-size: 18px;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  .scene {
+    position: relative;
+    height: 300px;
+    overflow: hidden;
+    border-radius: 20px;
+  }
+
+  // Everything in a scene is placed from its middle, so it stays together at any width.
+  .scene > * {
+    position: absolute;
+    left: 50%;
+  }
+
+  .scene > img {
+    height: auto;
+  }
+
+  .drop {
+    background: var(--color-sky);
+
+    &::before {
+      position: absolute;
+      inset: 24px;
+      border: 3px dashed var(--color-sky-strong);
+      border-radius: 14px;
+      content: '';
+    }
+
+    .lake {
+      top: 34px;
+      width: 176px;
+      margin-left: -88px;
+      filter: drop-shadow(0 12px 14px var(--color-plum-shadow));
+      rotate: 7deg;
+    }
+
+    .pointer {
+      top: 206px;
+      left: 62%;
+      fill: var(--color-plum);
+      stroke: white;
+      stroke-linejoin: round;
+      stroke-width: 3;
+    }
+  }
+
+  .snip {
+    background: var(--color-blush);
+
+    .photo {
+      top: 32px;
+      width: 236px;
+      height: 236px;
+      margin-left: -118px;
+      border: 12px solid white;
+      background: var(--color-mint);
+      filter: drop-shadow(0 8px 10px var(--color-plum-shadow));
+      rotate: -4deg;
+    }
+
+    .dog {
+      top: 52px;
+      width: 178px;
+      margin-left: -89px;
+      rotate: -4deg;
+    }
+
+    .cut {
+      top: 28px;
+      margin-left: -130px;
+      fill: none;
+      stroke: var(--color-plum);
+      stroke-linecap: round;
+      stroke-width: 5;
+    }
+
+    .line {
+      stroke-dasharray: 10 9;
+      stroke-width: 4;
+    }
+
+    circle {
+      fill: white;
+    }
+  }
+
+  .stick {
+    background: var(--color-butter);
+
+    .window,
+    .balloon {
+      filter: drop-shadow(0 6px 8px var(--color-plum-shadow));
+    }
+
+    .window {
+      top: 46px;
+      width: 194px;
+      margin-left: -120px;
+      rotate: -6deg;
+    }
+
+    .balloon {
+      top: 92px;
+      width: 126px;
+      margin-left: 22px;
+      rotate: 8deg;
+    }
+
+    app-tape-strip {
+      top: 26px;
+      width: 150px;
+      aspect-ratio: 260 / 56;
+      margin-left: -124px;
+      rotate: -10deg;
+    }
+  }
+}
+
+app-landing-tapes {
+  padding: 100px clamp(20px, 5vw, 80px);
+  background: var(--color-accent-soft);
+
+  .columns {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 64px 88px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  .sample {
+    position: relative;
+    flex: 0 1 400px;
+    max-width: 100%;
+
+    > img {
+      display: block;
+      width: 100%;
+      height: auto;
+      filter: drop-shadow(0 10px 16px var(--color-plum-shadow));
+      rotate: -3deg;
+    }
+
+    > app-tape-strip {
+      position: absolute;
+      width: 58%;
+    }
+
+    > .top {
+      top: 2%;
+      left: -13%;
+      rotate: -42deg;
+    }
+
+    > .bottom {
+      right: -14%;
+      bottom: 3%;
+      rotate: -40deg;
+    }
+  }
+
+  app-tape-strip {
+    aspect-ratio: 260 / 56;
+  }
+
+  .picker {
+    display: grid;
+    flex: 1 1 380px;
+    gap: 22px;
+    min-width: 0;
+    max-width: 520px;
+  }
+
+  p {
+    font-size: 19px;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  // Pulled out to the left, so the tapes line up with the text and not their buttons.
+  .tapes {
+    display: grid;
+    gap: var(--space-1);
+    margin-left: -14px;
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    min-height: 60px;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: inherit;
+    font-family: var(--font-round);
+    font-size: 20px;
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--duration-fast) var(--ease-out);
+
+    > app-tape-strip {
+      flex: none;
+      width: 190px;
+      max-width: 52%;
+    }
+  }
+
+  button:hover {
+    background: rgb(from var(--color-surface) r g b / 50%);
+  }
+
+  button[aria-pressed='true'] {
+    background: var(--color-surface);
+  }
+}
+
+app-landing-wishes {
+  padding: 104px clamp(20px, 5vw, 80px);
+
+  h2 {
+    text-align: center;
+  }
+
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 48px 44px;
+    max-width: 1120px;
+    margin: 60px auto 0;
+    padding: 0;
+    font-family: var(--font-handwriting);
+    font-size: 38px;
+    font-weight: var(--weight-bold);
+    line-height: 1.05;
+    list-style: none;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  li {
+    position: relative;
+    padding: 62px 28px 50px;
+    background: white;
+    filter: drop-shadow(0 6px 10px var(--color-plum-shadow));
+    rotate: -2.5deg;
+  }
+
+  li:nth-child(2) {
+    background: var(--color-note-pink);
+    rotate: 1.5deg;
+  }
+
+  li:nth-child(3) {
+    background: var(--color-note);
+    rotate: -1deg;
+  }
+
+  app-tape-strip {
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    width: 148px;
+    aspect-ratio: 260 / 56;
+    margin-left: -74px;
+    rotate: 3deg;
+  }
+
+  li:nth-child(2) app-tape-strip {
+    rotate: -4deg;
+  }
+
+  li:nth-child(3) app-tape-strip {
+    rotate: 2deg;
+  }
+}
+
+app-landing-closing {
+  display: grid;
+  gap: 28px;
+  justify-items: center;
+  padding: 92px 20px 100px;
+  background: var(--color-plum);
+  color: var(--color-on-accent);
+  text-align: center;
+
+  > img {
+    width: 230px;
+    height: auto;
+  }
+
+  h2 {
+    max-width: 640px;
+    font-family: var(--font-round);
+    font-size: clamp(42px, 5.2vw, 72px);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.04;
+    text-wrap: balance;
+
+    // It only just fits on one line of a phone, so always use two.
+    @media (max-width: 560px) {
+      max-width: 300px;
+    }
+  }
+
+  // The usual violet would hardly show on plum.
+  :focus-visible {
+    outline-color: var(--color-on-accent);
   }
 }

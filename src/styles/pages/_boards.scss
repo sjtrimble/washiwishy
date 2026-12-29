@@ -40,7 +40,7 @@ app-boards-page {
     text-decoration: none;
   }
 
-  li > button {
+  li:not(.note) > button {
     grid-row: 1;
     grid-column: 2;
   }
@@ -61,7 +61,7 @@ app-boards-page {
     background: var(--color-accent-soft);
   }
 
-  li img,
+  li .room > img,
   li .sheet {
     min-width: 0;
     max-width: 100%;
@@ -70,7 +70,7 @@ app-boards-page {
     box-shadow: var(--shadow-md);
   }
 
-  li img {
+  li .room > img {
     width: auto;
     height: auto;
   }
@@ -97,5 +97,10 @@ app-boards-page {
     padding: var(--space-7) var(--space-5);
     color: var(--color-ink-muted);
     text-align: center;
+
+    > img {
+      width: 9rem;
+      height: auto;
+    }
   }
 }
