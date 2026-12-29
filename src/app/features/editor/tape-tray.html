@@ -6,14 +6,7 @@
         [attr.aria-pressed]="store.tape() === tape.id"
         (click)="store.pickTape(store.tape() === tape.id ? null : tape.id)"
       >
-        <span class="shadow">
-          <span
-            class="strip"
-            [style.background-image]="tape.image"
-            [style.clip-path]="tape.outline"
-            [style.opacity]="tape.opacity"
-          ></span>
-        </span>
+        <app-tape-strip [tape]="tape" />
         {{ tape.name }}
       </button>
     }

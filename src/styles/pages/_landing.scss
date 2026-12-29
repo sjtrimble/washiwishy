@@ -1,0 +1,242 @@
+// The welcome page. Sizes follow the approved design, so many are its own and not tokens.
+app-landing-page {
+  // Dragged pictures can leave the hero, but never make the page scroll sideways.
+  overflow: clip;
+}
+
+app-landing-hero {
+  display: block;
+  position: relative;
+  min-height: 790px;
+  background: radial-gradient(var(--color-dots) 1.6px, transparent 1.7px) 0 0 / 26px 26px;
+  color: var(--color-plum);
+  font-family: var(--font-welcome);
+  font-weight: var(--weight-medium);
+
+  .words {
+    display: flex;
+    position: relative;
+    z-index: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 26px;
+    max-width: 650px;
+    margin: 0 auto;
+    padding: clamp(56px, 8vw, 116px) 20px 40px;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-family: var(--font-round);
+    font-size: clamp(46px, 5.6vw, 80px);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.02;
+  }
+
+  .lead {
+    max-width: 500px;
+    font-size: 21px;
+  }
+
+  .fine-print {
+    color: var(--color-plum-muted);
+  }
+}
+
+app-hero-pile {
+  position: absolute;
+  inset: 0;
+
+  .piece {
+    position: absolute;
+    filter: drop-shadow(0 6px 10px var(--color-plum-shadow));
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .piece:active {
+    cursor: grabbing;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    pointer-events: none;
+  }
+
+  app-tape-strip {
+    position: absolute;
+    top: -18px;
+    left: 20%;
+    width: 60%;
+    aspect-ratio: 260 / 56;
+  }
+
+  .lake {
+    z-index: 2;
+    top: 56px;
+    left: 4.5%;
+    width: 216px;
+    rotate: -6deg;
+
+    app-tape-strip {
+      left: 21%;
+      width: 58%;
+      rotate: 3deg;
+    }
+  }
+
+  .note {
+    z-index: 4;
+    top: 440px;
+    left: 2.5%;
+    width: 150px;
+    padding: 34px 14px 24px;
+    background: var(--color-note);
+    font-family: var(--font-handwriting);
+    font-size: 34px;
+    font-weight: var(--weight-bold);
+    line-height: 0.95;
+    text-align: center;
+    rotate: -5deg;
+
+    app-tape-strip {
+      top: -12px;
+      rotate: -4deg;
+    }
+  }
+
+  .dog {
+    z-index: 3;
+    top: 392px;
+    left: 14%;
+    width: 212px;
+    rotate: 5deg;
+  }
+
+  .balloon {
+    z-index: 2;
+    top: 44px;
+    right: 20.5%;
+    width: 132px;
+    rotate: -7deg;
+  }
+
+  .window {
+    z-index: 3;
+    top: 84px;
+    right: 3.5%;
+    width: 204px;
+    rotate: 6deg;
+
+    app-tape-strip {
+      rotate: -3deg;
+    }
+  }
+
+  .books {
+    z-index: 4;
+    top: 560px;
+    right: 1.5%;
+    width: 172px;
+    rotate: 5deg;
+  }
+
+  .house {
+    z-index: 5;
+    top: 372px;
+    right: 12%;
+    width: 256px;
+    rotate: -4deg;
+  }
+
+  .hint {
+    display: flex;
+    position: absolute;
+    bottom: 84px;
+    left: 25.5%;
+    align-items: flex-end;
+    gap: var(--space-2);
+    color: var(--color-accent-hover);
+    font-family: var(--font-handwriting);
+    font-size: 28px;
+    font-weight: var(--weight-bold);
+  }
+
+  .hint svg {
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 3.5;
+  }
+
+  // Below the text, and still, so a swipe scrolls the page.
+  @media (max-width: 1180px) {
+    display: block;
+    position: relative;
+    inset: auto;
+    height: 400px;
+
+    .piece {
+      pointer-events: none;
+      // Anything dragged before the window got smaller goes back to its place.
+      translate: none !important;
+    }
+
+    .note,
+    .window,
+    .books,
+    .hint {
+      display: none;
+    }
+
+    .lake {
+      top: 10px;
+      left: 4%;
+      width: 170px;
+    }
+
+    .dog {
+      top: 150px;
+      left: 30%;
+      width: 170px;
+    }
+
+    .balloon {
+      top: 0;
+      right: 28%;
+      width: 110px;
+    }
+
+    .house {
+      top: 130px;
+      right: 3%;
+      width: 210px;
+    }
+  }
+
+  @media (max-width: 560px) {
+    height: 330px;
+
+    .balloon {
+      display: none;
+    }
+
+    .lake {
+      width: 130px;
+    }
+
+    .dog {
+      left: 33%;
+      width: 130px;
+    }
+
+    .house {
+      top: 30px;
+      width: 160px;
+    }
+  }
+}

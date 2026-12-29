@@ -21,6 +21,13 @@
   --color-marquee: rgb(106 77 189 / 12%);
   --color-backdrop: rgb(58 51 44 / 40%);
 
+  // Color: the welcome page, where the violet gets a plum ink and a yellow note
+  --color-plum: #33214f;
+  --color-plum-muted: #5d4d74;
+  --color-plum-shadow: rgb(51 33 79 / 18%);
+  --color-note: #ffe48f;
+  --color-dots: #e3d8c8;
+
   // Spacing
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -44,6 +51,9 @@
   // Type
   --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', var(--font-body);
+  --font-round: Fredoka, var(--font-display);
+  --font-welcome: Nunito, var(--font-body);
+  --font-handwriting: Caveat, cursive;
   --text-sm: 0.875rem;
   --text-md: 1rem;
   --text-lg: 1.25rem;

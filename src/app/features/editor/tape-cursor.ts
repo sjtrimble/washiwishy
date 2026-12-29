@@ -1,4 +1,4 @@
-import { patternUrl } from './backgrounds';
+import { patternUrl } from '../../core/services/pattern-url';
 
 /** Browsers may ignore cursors larger than this. */
 const SIZE = 32;

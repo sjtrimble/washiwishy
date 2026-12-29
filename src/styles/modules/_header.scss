@@ -1,15 +1,41 @@
 .bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--color-line);
   background: var(--color-surface);
+
+  > a:not(.logo) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--color-accent-hover);
+    font-family: var(--font-welcome);
+    font-size: 17px;
+    font-weight: var(--weight-bold);
+    text-decoration: none;
+  }
+
+  > a:not(.logo):hover {
+    color: var(--color-plum);
+  }
 }
 
-.logo {
-  display: inline-block;
+.logo > img {
+  display: block;
+  width: auto;
+  height: var(--control-size);
+}
 
-  > img {
-    display: block;
-    width: auto;
-    height: var(--control-size);
+// On the landing page
+.bar.welcome {
+  padding: 14px clamp(20px, 3vw, 44px);
+  border-bottom: 0;
+
+  .logo > img {
+    width: 210px;
+    height: auto;
   }
 }

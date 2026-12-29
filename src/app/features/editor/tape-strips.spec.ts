@@ -1,6 +1,6 @@
+import { TAPE_WIDTH } from '../../core/services/tape-designs';
 import { centerOf } from './items';
-import { TAPE_WIDTH } from './tape-designs';
-import { stripBetween, tornOutline } from './tape-strips';
+import { stripBetween } from './tape-strips';
 import { Point } from './viewport';
 
 const board = { width: 1600, height: 1200 };
@@ -38,23 +38,5 @@ describe('stripBetween', () => {
     const center = centerOf(strip({ x: -400, y: 600 }, { x: -100, y: 600 }));
     expect(center.x).toBeCloseTo(0);
     expect(center.y).toBeCloseTo(600);
-  });
-});
-
-describe('tornOutline', () => {
-  it('stays inside the strip, close to its ends', () => {
-    for (const { x, y } of tornOutline({ width: 300, height: 56 }, 'a')) {
-      expect(Math.min(x, 300 - x)).toBeGreaterThanOrEqual(0);
-      expect(Math.min(x, 300 - x)).toBeLessThan(6);
-      expect(y).toBeGreaterThanOrEqual(0);
-      expect(y).toBeLessThanOrEqual(56);
-    }
-  });
-
-  it('keeps the same tear at any length, and differs between strips', () => {
-    const insets = (width: number, seed: string) =>
-      tornOutline({ width, height: 56 }, seed).map(({ x }) => Math.min(x, width - x).toFixed(6));
-    expect(insets(900, 'a')).toEqual(insets(200, 'a'));
-    expect(insets(200, 'b')).not.toEqual(insets(200, 'a'));
   });
 });

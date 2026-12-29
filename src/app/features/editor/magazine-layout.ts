@@ -3,7 +3,7 @@
  * shares of the font size, so the look does not change with it.
  */
 
-import { seededRandom } from './backgrounds';
+import { seededRandom } from '../../core/services/seeded-random';
 import { WidthOf, charactersOf } from './text-layout';
 import { MAGAZINE_PAPERS, TEXT_FONTS } from './text-styles';
 import { Point } from './viewport';

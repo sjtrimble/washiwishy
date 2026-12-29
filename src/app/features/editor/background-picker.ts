@@ -1,7 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
 
 import { Panel } from '../../shared/ui/panel/panel';
-import { BACKGROUND_COLORS, BACKGROUND_PATTERNS, patternUrl } from './backgrounds';
+import { patternUrl } from '../../core/services/pattern-url';
+import { BACKGROUND_COLORS, BACKGROUND_PATTERNS } from './backgrounds';
 import { EditorStore } from './editor-store';
 import { Gesture } from './history';
 

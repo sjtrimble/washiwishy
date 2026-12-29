@@ -11,4 +11,9 @@ app-ui-gallery-page {
     align-items: center;
     gap: var(--space-3);
   }
+
+  app-tape-strip {
+    width: 6rem;
+    height: 2rem;
+  }
 }

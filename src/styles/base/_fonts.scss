@@ -1,0 +1,21 @@
+// The files and their licenses are in public/assets/fonts. Browsers fetch one only when it is used.
+@font-face {
+  font-family: Fredoka;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/assets/fonts/fredoka/Fredoka.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: Nunito;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('/assets/fonts/nunito/Nunito.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: Caveat;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/assets/fonts/caveat/Caveat.ttf') format('truetype');
+}

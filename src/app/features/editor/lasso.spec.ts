@@ -1,5 +1,5 @@
 import { ImageItem } from '../../core/models/board';
-import { seededRandom } from './backgrounds';
+import { seededRandom } from '../../core/services/seeded-random';
 import { cornersOf } from './items';
 import { CutResult, cutWithLasso, tidyLine, toImagePoint } from './lasso';
 import { regionArea, regionBounds } from './regions';

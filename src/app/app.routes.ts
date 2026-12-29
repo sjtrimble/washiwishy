@@ -1,10 +1,18 @@
 import { Routes } from '@angular/router';
 
 import { devRoutes } from './dev.routes';
+import { firstVisitGuard } from './features/boards/landing/first-visit-guard';
 import type { BoardPage } from './features/editor/board-page';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'boards' },
+  {
+    path: '',
+    pathMatch: 'full',
+    title: 'Make a vision board | washiwishy',
+    canActivate: [firstVisitGuard],
+    loadComponent: () =>
+      import('./features/boards/landing/landing-page').then((m) => m.LandingPage),
+  },
   {
     path: 'boards',
     title: 'Boards | washiwishy',

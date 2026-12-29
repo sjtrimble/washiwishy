@@ -14,6 +14,7 @@ import { BoardItem, ImageItem, TapeItem, TextItem } from '../../core/models/boar
 import { AssetLibrary } from '../../core/services/asset-library';
 import { newId } from '../../core/services/new-id';
 import { Toaster } from '../../core/services/toaster';
+import { TAPE_DESIGNS } from '../../core/services/tape-designs';
 import { BACKGROUND_PATTERNS, tileResolution } from './backgrounds';
 import {
   Look,
@@ -31,7 +32,6 @@ import { CROP_MESSAGES, cropOutline } from './crop';
 import { EditorStore } from './editor-store';
 import { copiesOf, idsTouching, rectBetween, straightened } from './items';
 import { CUT_MESSAGES } from './lasso';
-import { TAPE_DESIGNS } from './tape-designs';
 import { stripBetween } from './tape-strips';
 import { TextFonts } from './text-fonts';
 import { paddingOf } from './text-layout';

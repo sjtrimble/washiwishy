@@ -1,0 +1,9 @@
+// The shadow is out here because the torn outline would cut it off.
+:host {
+  display: grid;
+  filter: drop-shadow(0 1px 1px var(--color-line-strong));
+}
+
+span {
+  background-size: auto 100%;
+}

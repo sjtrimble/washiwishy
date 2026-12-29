@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 
 import { Toaster } from '../../core/services/toaster';
 import { Button } from '../../shared/ui/button/button';
@@ -8,28 +8,18 @@ import { IconButton } from '../../shared/ui/icon-button/icon-button';
 import { Menu } from '../../shared/ui/menu/menu';
 import { MenuItem } from '../../shared/ui/menu/menu-item';
 import { BoardCard, BoardsStore } from './boards-store';
-import { NewBoardChoice, NewBoardDialog } from './new-board-dialog';
 import { RenameBoardDialog } from './rename-board-dialog';
+import { StartBoard } from './start-board';
 
 /** Every saved board, with actions to create, open, rename, duplicate and delete. */
 @Component({
   selector: 'app-boards-page',
-  imports: [
-    Button,
-    Dialog,
-    IconButton,
-    Menu,
-    MenuItem,
-    NewBoardDialog,
-    RenameBoardDialog,
-    RouterLink,
-  ],
+  imports: [Button, Dialog, IconButton, Menu, MenuItem, RenameBoardDialog, RouterLink, StartBoard],
   providers: [BoardsStore],
   templateUrl: './boards-page.html',
 })
 export class BoardsPage {
   protected readonly store = inject(BoardsStore);
-  private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
 
   protected readonly loadFailed = signal(false);
@@ -57,13 +47,6 @@ export class BoardsPage {
     const { left, bottom } = (event.currentTarget as HTMLElement).getBoundingClientRect();
     this.chosen.set(board);
     this.menuAt.set({ x: left, y: bottom });
-  }
-
-  protected create({ name, preset }: NewBoardChoice): Promise<void> {
-    return this.attempt("The board couldn't be created.", async () => {
-      const id = await this.store.create(name, preset);
-      await this.router.navigate(['/boards', id]);
-    });
   }
 
   protected rename(board: BoardCard, name: string): Promise<void> {

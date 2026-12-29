@@ -7,6 +7,7 @@
     <button appButton type="button" variant="ghost">Ghost</button>
     <button appButton type="button" variant="danger">Danger</button>
     <button appButton type="button" variant="primary" disabled>Disabled</button>
+    <button appButton type="button" variant="primary" size="large">Large</button>
   </div>
 </app-panel>
 
@@ -39,6 +40,14 @@
         <path d="M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
       </svg>
     </button>
+  </div>
+</app-panel>
+
+<app-panel heading="Tape strip">
+  <div class="row">
+    @for (tape of tapes; track tape.id) {
+      <app-tape-strip [tape]="tape" />
+    }
   </div>
 </app-panel>
 

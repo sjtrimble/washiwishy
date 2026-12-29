@@ -1,5 +1,7 @@
 /** Board backgrounds. These colors are board content, not interface colors, so they are not tokens. */
 
+import { seededRandom } from '../../core/services/seeded-random';
+
 export interface BackgroundColor {
   name: string;
   value: string;
@@ -26,17 +28,6 @@ export const BACKGROUND_COLORS: readonly BackgroundColor[] = [
   { name: 'Lilac', value: '#ddd2f2' },
   { name: 'Charcoal', value: '#3b3a40' },
 ];
-
-/** Repeatable random numbers, so a pattern looks the same every time. */
-export function seededRandom(seed: number): (min: number, max: number) => number {
-  let state = seed;
-  return (min, max) => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return min + (((t ^ (t >>> 14)) >>> 0) / 2 ** 32) * (max - min);
-  };
-}
 
 /**
  * Draws a shape at (x, y), and again on the opposite side wherever it crosses a tile edge.
@@ -184,10 +175,6 @@ export const BACKGROUND_PATTERNS: readonly BackgroundPattern[] = [
 
 export function findPattern(id: string): BackgroundPattern | undefined {
   return BACKGROUND_PATTERNS.find((candidate) => candidate.id === id);
-}
-
-export function patternUrl({ svg }: { svg: string }): string {
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 /**

@@ -3,6 +3,7 @@ import Konva from 'konva';
 
 import { Board, BoardItem } from '../../core/models/board';
 import { AssetLibrary } from '../../core/services/asset-library';
+import { findTape } from '../../core/services/tape-designs';
 import { findPattern, tileResolution } from './backgrounds';
 import {
   Look,
@@ -18,7 +19,6 @@ import {
 } from './board-painter';
 import { ExportFormat, exportSize, itemsToExport, placeOnPage } from './export-rules';
 import { pdfWithPicture } from './pdf-page';
-import { findTape } from './tape-designs';
 import { TextFonts } from './text-fonts';
 
 /** High enough that the paper of a home printer hides the difference. */

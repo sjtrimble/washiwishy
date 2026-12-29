@@ -1,0 +1,34 @@
+@for (piece of pieces; track piece.id) {
+  @let moved = pile()[piece.id];
+  <div
+    [class]="'piece ' + piece.id"
+    [style.translate]="moved ? moved.x + 'px ' + moved.y + 'px' : null"
+    [style.z-index]="moved?.layer"
+    (pointerdown)="grab($event, piece.id)"
+    (pointermove)="drag($event)"
+    (pointerup)="drop($event)"
+    (pointercancel)="drop($event)"
+    (lostpointercapture)="drop($event)"
+  >
+    @if (piece.picture; as picture) {
+      <img
+        [src]="'/landing/' + picture.file"
+        alt=""
+        [width]="picture.width"
+        [height]="picture.height"
+      />
+    } @else {
+      learn to surf!
+    }
+    @if (piece.tape; as tape) {
+      <app-tape-strip [tape]="tape" [ratio]="4.6" />
+    }
+  </div>
+}
+<div class="hint">
+  <svg viewBox="0 0 58 46" width="58" height="46" fill="none" stroke="currentColor">
+    <path d="M54 36C38 44 16 36 8 10" />
+    <path d="M3 21L8 8L20 15" />
+  </svg>
+  psst, you can move these
+</div>

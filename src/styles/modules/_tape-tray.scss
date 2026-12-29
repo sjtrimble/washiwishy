@@ -27,15 +27,8 @@ app-tape-tray {
     box-shadow: 0 0 0 2px var(--color-accent);
   }
 
-  // On a wrapper, because the torn outline would cut the shadow off.
-  .shadow {
-    filter: drop-shadow(0 1px 1px var(--color-line-strong));
-  }
-
-  .strip {
-    display: block;
+  app-tape-strip {
     height: calc(var(--control-size) * 0.8);
-    background-size: auto 100%;
   }
 
   // Both hints share one spot, so picking a tape never moves the panels below.

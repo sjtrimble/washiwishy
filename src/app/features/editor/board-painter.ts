@@ -13,11 +13,12 @@ import {
   TapeItem,
   TextItem,
 } from '../../core/models/board';
-import { findPattern, patternUrl, tileResolution } from './backgrounds';
+import { patternUrl } from '../../core/services/pattern-url';
+import { TAPE_WIDTH, findTape } from '../../core/services/tape-designs';
+import { tornOutline } from '../../core/services/torn-outline';
+import { findPattern, tileResolution } from './backgrounds';
 import { canHaveBorder } from './cut-pictures';
 import { regionBounds } from './regions';
-import { TAPE_WIDTH, findTape } from './tape-designs';
-import { tornOutline } from './tape-strips';
 import { paintText } from './text-painter';
 import { Size } from './viewport';
 

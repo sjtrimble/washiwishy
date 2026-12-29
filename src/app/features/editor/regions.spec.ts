@@ -1,5 +1,5 @@
 import { MultiPolygon } from '../../core/models/board';
-import { seededRandom } from './backgrounds';
+import { seededRandom } from '../../core/services/seeded-random';
 import { regionArea, regionBounds, splitRegion, withoutSpecks } from './regions';
 import { Point } from './viewport';
 

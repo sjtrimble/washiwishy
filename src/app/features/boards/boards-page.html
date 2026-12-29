@@ -51,7 +51,7 @@
   </ul>
 }
 
-<app-new-board-dialog [(open)]="creating" (create)="create($event)" />
+<app-start-board [(open)]="creating" />
 
 @if (chosen(); as board) {
   @if (menuAt(); as at) {

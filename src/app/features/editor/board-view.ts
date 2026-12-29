@@ -10,12 +10,12 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { findTape } from '../../core/services/tape-designs';
 import { AddPictures } from './add-pictures';
 import { BoardCanvas } from './board-canvas';
 import { EditorStore } from './editor-store';
 import { isTextEntry } from './shortcuts';
 import { tapeCursor } from './tape-cursor';
-import { findTape } from './tape-designs';
 import { TextEditor } from './text-editor';
 import { Point, toBoardPoint, wheelZoomFactor } from './viewport';
 

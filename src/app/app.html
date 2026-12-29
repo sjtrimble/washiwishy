@@ -1,7 +1,10 @@
-<header class="bar">
-  <a class="logo" routerLink="/boards">
+<header class="bar" [class.welcome]="onLanding()">
+  <a class="logo" routerLink="/">
     <img src="/assets/brand/logo/washiwishy-logo.svg" alt="washiwishy" width="904" height="182" />
   </a>
+  @if (onLanding()) {
+    <a routerLink="/boards">Your boards</a>
+  }
 </header>
 <main>
   <router-outlet />
