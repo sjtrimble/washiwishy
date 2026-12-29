@@ -576,7 +576,7 @@ app-landing-closing {
   display: grid;
   gap: 28px;
   justify-items: center;
-  padding: 92px 20px 100px;
+  padding: 92px 20px 30px;
   background: var(--color-plum);
   color: var(--color-on-accent);
   text-align: center;
@@ -599,6 +599,23 @@ app-landing-closing {
     @media (max-width: 560px) {
       max-width: 300px;
     }
+  }
+
+  // With the grid gap and the link's own padding, the text sits 64px below the button.
+  p {
+    margin-top: 26px;
+    color: var(--color-lilac);
+  }
+
+  // The padding makes it 44px tall, so it is easy to tap.
+  a {
+    display: inline-block;
+    padding-block: 10px;
+    color: var(--color-on-accent);
+  }
+
+  a:hover {
+    color: var(--color-sunny-hover);
   }
 
   // The usual violet would hardly show on plum.
