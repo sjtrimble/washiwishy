@@ -35,9 +35,9 @@ export default defineConfig([
     },
   },
   {
-    // All Konva use goes through the BoardCanvas service.
+    // Konva draws the board in the editor and in downloads. Nothing else may use it.
     files: ['src/**/*.ts'],
-    ignores: ['src/app/features/editor/board-canvas.ts', 'src/**/*.spec.ts'],
+    ignores: ['src/app/features/editor/board-{canvas,exporter,painter}.ts', 'src/**/*.spec.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: ['konva', 'konva/*'] }],
     },

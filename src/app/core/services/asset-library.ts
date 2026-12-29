@@ -4,7 +4,7 @@ import { Asset } from '../models/asset';
 import { Database } from './database';
 
 export interface AssetFiles {
-  /** Exactly the file the person added. Prints are made from this. */
+  /** Exactly the file the person added. Downloads and prints are made from this. */
   original: Blob;
   /** Smaller upright copy for the screen. */
   screen: Blob;
@@ -28,7 +28,26 @@ export class AssetLibrary {
     });
   }
 
+  /** What is known about a picture, such as where it came from. */
+  async details(assetId: string): Promise<Asset> {
+    const asset = await this.database.run<Asset | undefined>(['assets'], 'readonly', (store) =>
+      store('assets').get(assetId),
+    );
+    if (!asset) {
+      throw new Error(`Nothing saved about asset ${assetId}`);
+    }
+    return asset;
+  }
+
   async screenCopy(assetId: string): Promise<Blob> {
+    return (await this.files(assetId)).screen;
+  }
+
+  async original(assetId: string): Promise<Blob> {
+    return (await this.files(assetId)).original;
+  }
+
+  private async files(assetId: string): Promise<AssetFiles> {
     const files = await this.database.run<AssetFiles | undefined>(
       ['asset-files'],
       'readonly',
@@ -37,7 +56,7 @@ export class AssetLibrary {
     if (!files) {
       throw new Error(`No files saved for asset ${assetId}`);
     }
-    return files.screen;
+    return files;
   }
 
   /** Stops deleteUnused, in every tab, until the signal aborts. Resolves once that is certain. */

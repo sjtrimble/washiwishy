@@ -8,6 +8,7 @@ import { BoardRepository } from '../../core/services/board-repository';
 import { MemoryBoardRepository } from '../../core/services/memory-board-repository';
 import { newBoard } from '../../core/services/new-board';
 import { Toaster } from '../../core/services/toaster';
+import { BoardExporter } from './board-exporter';
 import { WORDS_MESSAGE } from './cut-pictures';
 import { EditorPage } from './editor-page';
 import { centerOf } from './items';
@@ -1132,7 +1133,7 @@ describe('EditorPage', () => {
         store.select([a]);
         press({ key: '?', code: 'Slash', shiftKey: true });
         await fixture.whenStable();
-        const dialog = element.querySelector('dialog')!;
+        const dialog = element.querySelector<HTMLDialogElement>('app-shortcuts-dialog dialog')!;
         expect(dialog.open).toBe(true);
         expect(dialog.textContent).toContain('Bring to front');
         press({ key: 'Delete' });
@@ -1141,6 +1142,161 @@ describe('EditorPage', () => {
         expect(store.selection()).toEqual([a]);
         proto.showModal = original;
       });
+    });
+  });
+
+  describe('downloading', () => {
+    const exportBoard = vi.fn();
+    const details = vi.fn();
+    let saved: string[];
+
+    beforeEach(() => {
+      saved = [];
+      exportBoard.mockReset().mockResolvedValue(new Blob(['x']));
+      details.mockReset().mockResolvedValue({ source: 'upload' });
+      TestBed.overrideProvider(BoardExporter, { useValue: { export: exportBoard } });
+      TestBed.overrideProvider(AssetLibrary, {
+        useValue: { save, details, screenCopy: async () => new Blob() },
+      });
+      // jsdom has no object URLs or modal dialogs, and cannot download.
+      URL.createObjectURL = () => 'blob:x';
+      URL.revokeObjectURL = () => undefined;
+      HTMLDialogElement.prototype.showModal = function () {
+        this.open = true;
+      };
+      HTMLDialogElement.prototype.close = function () {
+        this.open = false;
+      };
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+        this: HTMLAnchorElement,
+      ) {
+        saved.push(this.download);
+      });
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    async function openDownloads(items: Partial<ImageItem>[] = []) {
+      const page = await setup();
+      const { fixture, element, store } = page;
+      const image: ImageItem = {
+        id: 'a',
+        kind: 'image',
+        assetId: 'a',
+        x: 100,
+        y: 100,
+        width: 100,
+        height: 100,
+        rotation: 0,
+        region: null,
+        isScrap: false,
+        paperBorder: false,
+      };
+      store.open({
+        ...store.board(),
+        name: 'Big plans: 2027!',
+        items: items.map((item) => ({ ...image, ...item })),
+      });
+      await fixture.whenStable();
+      const area = element.querySelector<HTMLElement>('app-download-board')!;
+      const press = async (label: string) => {
+        [...area.querySelectorAll('button')]
+          .find(({ textContent }) => textContent?.includes(label))!
+          .click();
+        await fixture.whenStable();
+      };
+      await press('Download');
+      const dialog = area.querySelector('dialog')!;
+      const status = () => area.querySelector('[role=status]')!.textContent!.trim();
+      return { ...page, area, dialog, press, status };
+    }
+
+    it('saves a file named after the board and changes nothing else', async () => {
+      const { dialog, press, store } = await openDownloads([{}]);
+      store.select(['a']);
+      const [board, view] = [store.board(), store.view()];
+
+      await press('PNG');
+      expect(saved).toEqual(['big-plans-2027.png']);
+      expect(exportBoard).toHaveBeenCalledWith(
+        board,
+        'png',
+        expect.objectContaining({ longSide: 3000, withScraps: false }),
+      );
+      expect(dialog.open).toBe(false);
+      expect(store.board()).toBe(board);
+      expect(store.view()).toEqual(view);
+      expect(store.selection()).toEqual(['a']);
+      expect(store.canUndo()).toBe(false);
+    });
+
+    it('offers scraps only when there are any, and leaves them out at first', async () => {
+      const without = await openDownloads([{}]);
+      expect(without.area.querySelector('input')).toBeNull();
+      without.fixture.destroy();
+
+      const { area, press, fixture } = await openDownloads([{ isScrap: true }]);
+      const box = area.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+      expect(box.checked).toBe(false);
+      box.click();
+      await fixture.whenStable();
+      await press('PDF');
+      expect(exportBoard).toHaveBeenCalledWith(
+        expect.anything(),
+        'pdf',
+        expect.objectContaining({ withScraps: true }),
+      );
+    });
+
+    it.each([
+      ['upload', false],
+      ['paste', true],
+      ['url', true],
+    ])('for a picture from %s, shows the note: %s', async (source, shown) => {
+      details.mockResolvedValue({ source });
+      const { area } = await openDownloads([{}]);
+      expect(area.textContent!.includes('For personal use.')).toBe(shown);
+    });
+
+    it('works on one download at a time, and tries again after a failure', async () => {
+      let fail!: (reason: Error) => void;
+      exportBoard.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+      const { area, press, status, fixture } = await openDownloads();
+      const pdf = [...area.querySelectorAll('button')].find((b) => b.textContent?.includes('PDF'))!;
+      pdf.click();
+      pdf.click();
+      await fixture.whenStable();
+      expect(exportBoard).toHaveBeenCalledTimes(1);
+      expect(status()).toBe('Wrapping up your board...');
+
+      fail(new Error('broken'));
+      await vi.waitFor(() => expect(status()).toBe("That didn't work. Try again?"));
+      expect(saved).toEqual([]);
+
+      await fixture.whenStable();
+      await press('Try again');
+      expect(saved).toEqual(['big-plans-2027.pdf']);
+    });
+
+    it('saves nothing after the dialog is closed', async () => {
+      let finish!: (file: Blob) => void;
+      exportBoard.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+      const { area, press, fixture } = await openDownloads();
+      await press('PNG');
+      area.querySelector<HTMLButtonElement>('button[aria-label=Close]')!.click();
+      await fixture.whenStable();
+      expect(exportBoard.mock.calls[0][2].signal.aborted).toBe(true);
+      finish(new Blob(['x']));
+      await fixture.whenStable();
+      expect(saved).toEqual([]);
+    });
+
+    it('waits for pictures that are still being added', async () => {
+      const { fixture, element, store } = await setup();
+      store.showPlaceholders([{ id: 'p', center: { x: 1, y: 1 } }]);
+      await fixture.whenStable();
+      const button = element.querySelector<HTMLButtonElement>('app-download-board button')!;
+      expect(button.disabled).toBe(true);
     });
   });
 });

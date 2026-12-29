@@ -1,0 +1,53 @@
+<button
+  appButton
+  type="button"
+  aria-haspopup="dialog"
+  [disabled]="store.placeholders().length > 0"
+  (click)="choose()"
+>
+  Download
+</button>
+<app-dialog heading="Download your board" [open]="open()" (openChange)="openChanged($event)">
+  @if (state() === 'choosing') {
+    <div class="formats">
+      <button appButton type="button" (click)="download('png')">
+        <span>Picture (PNG)</span>
+        <small>Best for sharing and wallpapers</small>
+      </button>
+      <button appButton type="button" (click)="download('pdf')">
+        <span>Printable page (PDF)</span>
+        <small>Best for printing at home</small>
+      </button>
+    </div>
+    @if (store.scrapCount() > 0) {
+      <label>
+        <input
+          #scraps
+          type="checkbox"
+          [checked]="withScraps()"
+          (change)="withScraps.set(scraps.checked)"
+        />
+        Include leftover scraps
+      </label>
+    }
+    @if (hasOthersPictures()) {
+      <p class="note">For personal use. Some pictures may belong to someone else.</p>
+    }
+  }
+  <!-- Always there, because screen readers only announce changes inside it. -->
+  <p class="status" role="status">
+    @switch (state()) {
+      @case ('working') {
+        Wrapping up your board...
+      }
+      @case ('failed') {
+        That didn't work. Try again?
+      }
+    }
+  </p>
+  @if (state() === 'failed') {
+    <div dialogActions>
+      <button appButton type="button" variant="primary" (click)="retry()">Try again</button>
+    </div>
+  }
+</app-dialog>

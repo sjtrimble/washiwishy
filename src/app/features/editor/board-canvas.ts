@@ -10,39 +10,41 @@ import {
 } from '@angular/core';
 import Konva from 'konva';
 
-import { BoardItem, ImageItem, MultiPolygon, TapeItem, TextItem } from '../../core/models/board';
+import { BoardItem, ImageItem, TapeItem, TextItem } from '../../core/models/board';
 import { AssetLibrary } from '../../core/services/asset-library';
 import { newId } from '../../core/services/new-id';
 import { Toaster } from '../../core/services/toaster';
-import { BACKGROUND_PATTERNS, findPattern, patternUrl, tileResolution } from './backgrounds';
+import { BACKGROUND_PATTERNS, tileResolution } from './backgrounds';
+import {
+  Look,
+  TileCache,
+  dressBackground,
+  dressImage,
+  dressTape,
+  dressText,
+  loadTileImage,
+  makeNode,
+  shadowColorOn,
+  tapeKey,
+} from './board-painter';
 import { CROP_MESSAGES, cropOutline } from './crop';
-import { canHaveBorder } from './cut-pictures';
 import { EditorStore } from './editor-store';
 import { copiesOf, idsTouching, rectBetween, straightened } from './items';
 import { CUT_MESSAGES } from './lasso';
-import { regionBounds } from './regions';
-import { TAPE_DESIGNS, TAPE_WIDTH, findTape } from './tape-designs';
-import { stripBetween, tornOutline } from './tape-strips';
+import { TAPE_DESIGNS } from './tape-designs';
+import { stripBetween } from './tape-strips';
 import { TextFonts } from './text-fonts';
 import { paddingOf } from './text-layout';
-import { paintText, withFittingHeight } from './text-painter';
-import { Point, Size, toBoardPoint } from './viewport';
+import { withFittingHeight } from './text-painter';
+import { Point, toBoardPoint } from './viewport';
 
 const PLACEHOLDER_SIDE = 200;
-/** Shown on any background until a picture is ready. */
-const LOADING_FILL = 'rgb(128 128 128 / 30%)';
 /** Smallest side when resizing, in screen pixels, so the handles stay apart. */
 const MIN_RESIZE = 16;
 /** Pointer travel before a press becomes a drag, in screen pixels. */
 const DRAG_DISTANCE = 3;
 /** How visible everything but the picture being cut stays. */
 const FADED = 0.2;
-/** Line and gap of the outline around scraps, in screen pixels. */
-const SCRAP_DASH = [5, 4];
-/** Part of the finished board, so not one of the app's own colors. */
-const PAPER = 'white';
-/** Width of the white edge around cutouts, in board units. */
-const PAPER_BORDER = 10;
 /** Longer side of the pictures on the boards page, in pixels. */
 const THUMBNAIL_SIDE = 640;
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
@@ -51,11 +53,9 @@ const TAPE_ENDS = ['middle-left', 'middle-right'];
 /** The sides of words change where lines break. The corners scale everything. */
 const TEXT_HANDLES = [...CORNERS, ...TAPE_ENDS];
 
-/** Keeps tape and background images apart, whatever their ids are. */
-const tapeKey = (tapeId: string) => `tape:${tapeId}`;
-
 /**
- * The only file that may import Konva (enforced by ESLint). It draws what EditorStore says and
+ * The editor's canvas. Konva stays in here, board-painter.ts and board-exporter.ts (enforced by
+ * ESLint). It draws what EditorStore says and
  * never holds board state of its own. While something is dragged, resized or rotated, Konva moves
  * it on screen, and the result goes to the store once, at the end.
  * Provided by EditorPage, so it is destroyed with the page.
@@ -70,7 +70,7 @@ export class BoardCanvas {
   private readonly fonts = inject(TextFonts);
 
   private readonly tileImages = signal<ReadonlyMap<string, HTMLImageElement>>(new Map());
-  private readonly tiles = new Map<string, HTMLCanvasElement>();
+  private readonly tiles = new TileCache();
 
   /** Screen copies of the pictures on the board, by asset id. */
   private readonly pictures = signal<ReadonlyMap<string, ImageBitmap>>(new Map());
@@ -167,7 +167,7 @@ export class BoardCanvas {
       shadowBlur: 24,
       shadowOffsetY: 6,
     });
-    this.shadowColor = color('--color-ink');
+    this.shadowColor = shadowColorOn(container);
     const itemLayer = new Konva.Layer();
     const accent = color('--color-accent');
     this.transformer.setAttrs({
@@ -582,155 +582,34 @@ export class BoardCanvas {
   }
 
   private drawImage(item: ImageItem, image: ImageBitmap | undefined): void {
-    const node = this.nodeFor(item, () => new Konva.Image({ image: undefined }));
-    const { region, isScrap } = item;
-    const bordered = canHaveBorder(item) && item.paperBorder;
-    // Clears the fill once the picture is there. Turning fillEnabled off instead would also make
-    // the item ignore the pointer.
-    node.setAttrs({ image, fill: image ? undefined : LOADING_FILL, opacity: this.opacityOf(item) });
-    const reshaped = node.getAttr('region') !== (region ?? undefined);
-    node.setAttrs({
-      region: region ?? undefined,
-      fillRule: 'evenodd',
-      // Without these Konva draws the whole picture, which is quicker.
-      sceneFunc: region
-        ? (context: Konva.Context, shape: Konva.Shape) =>
-            this.paintRegion(context, shape, region, image, { isScrap, bordered })
-        : undefined,
-      // Only the visible part can be pressed. The rest lets the pointer through.
-      hitFunc: region
-        ? (context: Konva.Context, shape: Konva.Shape) => {
-            traceRegion(context, region, shape.size());
-            context.fillStrokeShape(shape);
-            if (bordered) {
-              context.setAttr('strokeStyle', shape.colorKey);
-              strokeBorder(context, shape);
-            }
-          }
-        : undefined,
-      // Konva casts it from the first thing painted, which is the paper.
-      shadowEnabled: bordered,
-      shadowColor: this.shadowColor,
-      shadowOpacity: 0.3,
-      shadowBlur: 6,
-      shadowOffsetY: 2,
-      // Puts the handles around the visible part.
-      selfRectFunc: region
-        ? (shape: Konva.Shape) => {
-            const { x, y, width, height } = regionBounds(region);
-            return {
-              x: x * shape.width(),
-              y: y * shape.height(),
-              width: width * shape.width(),
-              height: height * shape.height(),
-            };
-          }
-        : undefined,
-    });
+    const node = this.nodeFor(item);
+    const reshaped = node.getAttr('region') !== (item.region ?? undefined);
+    dressImage(node, item, image, this.lookOf(item));
     this.placeNode(node, item);
     if (reshaped && this.transformer.nodes().includes(node)) {
       this.transformer.forceUpdate();
     }
   }
 
-  private paintRegion(
-    context: Konva.Context,
-    shape: Konva.Shape,
-    region: MultiPolygon,
-    image: ImageBitmap | undefined,
-    { isScrap, bordered }: { isScrap: boolean; bordered: boolean },
-  ): void {
-    const { width, height } = shape.size();
-    if (bordered) {
-      this.paintPaper(context, shape, region);
-    }
-    context.save();
-    traceRegion(context, region, { width, height });
-    context.clip('evenodd');
-    if (image) {
-      context.drawImage(image, 0, 0, width, height);
-    } else {
-      context.setAttr('fillStyle', LOADING_FILL);
-      context.fillRect(0, 0, width, height);
-    }
-    context.restore();
-    if (!isScrap || this.exporting) {
-      return;
-    }
-    // A light line under dark dashes, so it shows on any picture.
-    const pixel = 1 / shape.getAbsoluteScale().x;
-    traceRegion(context, region, { width, height });
-    context.setAttr('lineWidth', pixel);
-    context.setAttr('strokeStyle', this.paperColor);
-    context.stroke();
-    context.setLineDash(SCRAP_DASH.map((length) => length * pixel));
-    context.setAttr('strokeStyle', this.scrapColor);
-    context.stroke();
-  }
-
-  /** White paper under the picture that sticks out all around it, with a soft shadow. */
-  private paintPaper(context: Konva.Context, shape: Konva.Shape, region: MultiPolygon): void {
-    traceRegion(context, region, shape.size());
-    context.setAttr('strokeStyle', PAPER);
-    strokeBorder(context, shape);
-    // Only the paper casts a shadow, not the picture on it.
-    context.setAttr('shadowColor', 'transparent');
-    // Shows through see-through parts of the picture.
-    context.setAttr('fillStyle', PAPER);
-    context.fill('evenodd');
-  }
-
-  /** Everything but the picture being cut fades. */
-  private opacityOf({ id }: BoardItem): number {
+  /** Everything but the picture being cut fades. Without an item, for the background. */
+  private lookOf(item?: BoardItem): Look {
     const target = this.store.cutTarget();
-    return target && target.id !== id && !this.exporting ? FADED : 1;
+    return {
+      shadowColor: this.shadowColor,
+      resolution: this.resolution,
+      tile: (key, width, height) => {
+        const image = this.tileImages().get(key);
+        return image ? this.tiles.get(key, image, width, height) : null;
+      },
+      opacity: target && target.id !== item?.id && !this.exporting ? FADED : 1,
+      scrapOutline: this.exporting ? null : { light: this.paperColor, dark: this.scrapColor },
+    };
   }
 
   private drawTape(item: TapeItem): void {
-    const node = this.nodeFor(
-      item,
-      () =>
-        new Konva.Shape({
-          name: 'tape',
-          shadowColor: this.shadowColor,
-          shadowOpacity: 0.3,
-          shadowBlur: 6,
-          shadowOffsetY: 2,
-          sceneFunc: (context, shape) => {
-            context.beginPath();
-            tornOutline(shape.size(), item.id).forEach(({ x, y }) => context.lineTo(x, y));
-            context.closePath();
-            context.fillStrokeShape(shape);
-          },
-        }),
-    );
+    const node = this.nodeFor(item);
+    dressTape(node, item, this.lookOf(item));
     this.placeNode(node, item);
-
-    const design = findTape(item.tapeId);
-    node.setAttrs({
-      fill: design?.baseColor ?? LOADING_FILL,
-      fillPriority: 'color',
-      opacity: (design?.opacity ?? 1) * this.opacityOf(item),
-    });
-    const image = this.tileImages().get(tapeKey(item.tapeId));
-    if (!design || !image) {
-      return;
-    }
-    // Tape resized together with other items gets wider, and its pattern grows with it.
-    const size = item.height / TAPE_WIDTH;
-    const resolution = tileResolution(this.resolution() * size);
-    const tile = this.tile(
-      tapeKey(design.id),
-      image,
-      design.tileLength * resolution,
-      TAPE_WIDTH * resolution,
-    );
-    node.setAttrs({
-      // Konva types this as an image, but draws any canvas source.
-      fillPatternImage: tile as CanvasImageSource as HTMLImageElement,
-      fillPatternScale: { x: size / resolution, y: size / resolution },
-      fillPriority: 'pattern',
-    });
   }
 
   /** Magazine cutouts show each letter while it is typed. Other words are in the text box then. */
@@ -746,45 +625,19 @@ export class BoardCanvas {
   }
 
   private drawText(item: TextItem): void {
-    const node = this.nodeFor(
-      item,
-      () =>
-        new Konva.Shape({
-          name: 'text',
-          // Reads the width from the shape, which changes while a side is dragged.
-          sceneFunc: ({ _context }, shape) =>
-            paintText(_context, { ...shape.getAttr('item'), ...shape.size() }),
-          // The whole box, because thin letters are hard to press.
-          hitFunc: (context, shape) => {
-            context.beginPath();
-            context.rect(0, 0, shape.width(), shape.height());
-            context.closePath();
-            context.fillStrokeShape(shape);
-          },
-          // Never painted, but without a fill the item would ignore the pointer.
-          fill: 'black',
-        }),
-    );
+    const node = this.nodeFor(item);
     const inTextBox =
       this.store.editedText()?.id === item.id && item.style !== 'magazine' && !this.exporting;
-    node.setAttrs({
-      item,
-      opacity: this.opacityOf(item),
-      visible: this.fonts.ready() && !inTextBox,
-      shadowEnabled: item.style !== 'plain',
-      shadowColor: this.shadowColor,
-      shadowOpacity: 0.3,
-      shadowBlur: 6,
-      shadowOffsetY: 2,
-    });
+    dressText(node, item, this.lookOf(item));
+    node.visible(this.fonts.ready() && !inTextBox);
     this.placeNode(node, item);
   }
 
   /** The node that shows an item, made on first use. */
-  private nodeFor(item: BoardItem, create: () => Konva.Shape): Konva.Shape {
+  private nodeFor(item: BoardItem): Konva.Shape {
     let node = this.itemNodes.get(item.id);
     if (!node) {
-      node = create();
+      node = makeNode(item);
       node.setAttrs({
         id: item.id,
         draggable: true,
@@ -879,85 +732,21 @@ export class BoardCanvas {
   }
 
   private drawBackground(): void {
-    const rect = this.background;
-    const { width, height, background } = this.store.board();
-    rect.size({ width, height });
-    rect.opacity(this.store.cutTarget() && !this.exporting ? FADED : 1);
-
-    if (background.kind === 'color') {
-      rect.setAttrs({ fill: background.value, fillPriority: 'color' });
-      return;
-    }
-
-    const pattern = findPattern(background.patternId);
-    const image = this.tileImages().get(background.patternId);
-    rect.setAttrs({ fill: pattern?.baseColor ?? 'white', fillPriority: 'color' });
-    if (!pattern || !image) {
-      return;
-    }
-    const resolution = this.resolution();
-    const tile = this.tile(
-      pattern.id,
-      image,
-      pattern.tileSize * resolution,
-      pattern.tileSize * resolution,
-    );
-    rect.setAttrs({
-      // Konva types this as an image, but draws any canvas source.
-      fillPatternImage: tile as CanvasImageSource as HTMLImageElement,
-      fillPatternScale: { x: 1 / resolution, y: 1 / resolution },
-      fillPriority: 'pattern',
-    });
-  }
-
-  /** The tile drawn at a whole number of pixels, so no edge is blurred into a visible seam. */
-  private tile(
-    id: string,
-    image: HTMLImageElement,
-    width: number,
-    height: number,
-  ): HTMLCanvasElement {
-    const key = `${id}@${width}`;
-    let canvas = this.tiles.get(key);
-    if (!canvas) {
-      canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      canvas.getContext('2d')?.drawImage(image, 0, 0, width, height);
-      this.tiles.set(key, canvas);
-    }
-    return canvas;
+    dressBackground(this.background, this.store.board(), this.lookOf());
   }
 
   /** Loads every tile up front, so switching backgrounds and laying tape is instant. */
   private loadTileImages(): void {
     const load = (key: string, pattern: { svg: string }) => {
-      const image = new Image();
-      image.onload = () => this.tileImages.update((images) => new Map(images).set(key, image));
-      image.src = patternUrl(pattern);
+      loadTileImage(pattern).then(
+        (image) => this.tileImages.update((images) => new Map(images).set(key, image)),
+        // The plain color under the pattern stays.
+        () => undefined,
+      );
     };
     BACKGROUND_PATTERNS.forEach((pattern) => load(pattern.id, pattern));
     TAPE_DESIGNS.forEach((design) => load(tapeKey(design.id), design));
   }
-}
-
-/** Makes a region the current path, scaled from 0-1 to the size of the picture. */
-function traceRegion(context: Konva.Context, region: MultiPolygon, { width, height }: Size): void {
-  context.beginPath();
-  for (const ring of region.flat()) {
-    ring.forEach(([x, y], i) =>
-      i === 0 ? context.moveTo(x * width, y * height) : context.lineTo(x * width, y * height),
-    );
-    context.closePath();
-  }
-}
-
-/** Strokes the current path so that half of the line, the border, lies outside it. */
-function strokeBorder(context: Konva.Context, shape: Konva.Shape): void {
-  // Undoes the stretch while the picture is being resized, so the border keeps its width.
-  context.setAttr('lineWidth', (2 * PAPER_BORDER) / shape.scaleX());
-  context.setAttr('lineJoin', 'round');
-  context.stroke();
 }
 
 /**

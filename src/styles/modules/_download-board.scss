@@ -1,0 +1,36 @@
+app-download-board {
+  display: grid;
+
+  .formats {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .formats button {
+    flex-direction: column;
+    gap: 0;
+    padding-block: var(--space-3);
+  }
+
+  small,
+  .note {
+    color: var(--color-ink-muted);
+    font-size: var(--text-sm);
+    font-weight: normal;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  label input {
+    accent-color: var(--color-accent);
+  }
+
+  // Leaves no gap, but stays there for screen readers.
+  .status:empty {
+    position: absolute;
+  }
+}

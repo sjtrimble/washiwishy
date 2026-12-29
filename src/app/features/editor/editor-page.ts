@@ -14,6 +14,7 @@ import { ClearScraps } from './clear-scraps';
 import { CutBar } from './cut-bar';
 import { Cutter, WORDS_MESSAGE } from './cut-pictures';
 import { CutTools } from './cut-tools';
+import { DownloadBoard } from './download-board';
 import { EditorStore } from './editor-store';
 import { Gesture } from './history';
 import { HistoryControls } from './history-controls';
@@ -41,6 +42,7 @@ const COPIED_ITEMS = 'application/x-washiwishy-items';
     ClearScraps,
     CutBar,
     CutTools,
+    DownloadBoard,
     HistoryControls,
     LayerMenu,
     RouterLink,
@@ -76,6 +78,7 @@ export class EditorPage implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly boardView = viewChild.required(BoardView);
   private readonly words = viewChild.required(AddWords);
+  private readonly downloads = viewChild.required(DownloadBoard);
 
   protected readonly filesOver = signal(false);
   protected readonly helpOpen = signal(false);
@@ -264,6 +267,7 @@ export class EditorPage implements OnInit {
       !isTextEntry(event.target) &&
       !this.store.editedText() &&
       !this.helpOpen() &&
+      !this.downloads().open() &&
       this.canvas.menuAt() === null &&
       this.words().menuAt() === null
     );
