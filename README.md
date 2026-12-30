@@ -1,59 +1,62 @@
-# Washiwishy
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/assets/brand/logo/washiwishy-logo-dark.svg">
+  <img src="public/assets/brand/logo/washiwishy-logo.svg" alt="washiwishy" height="96">
+</picture>
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.0.8.
+**Make a wish. Then make it real.**
 
-## Development server
+A playful vision board app. Drop in pictures, cut out the good parts, and tape them down with washi tape.
 
-To start a local development server, run:
+**[Try it live](https://washiwishy.ship.fluin.io/)**. No account needed: boards are saved in your browser.
 
-```bash
-ng serve
-```
+## What you can do
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+- **Add pictures** by drag and drop, file picker or paste
+- **Cut them out** with a freehand lasso, or crop to a rectangle or circle. The leftover scrap from a lasso cut stays on the board, ready to cut again
+- **Tape them down** with five washi tape designs that repeat instead of stretching
+- **Add words** as plain text, paper notes or magazine cutout letters
+- **Arrange everything** with layers, rotation, multi-select, keyboard shortcuts and 100 steps of undo
+- **Keep several boards**, saved automatically
+- **Download** a board as a PNG, or as a PDF to print
 
-## Code scaffolding
+Press `?` in the editor to see every shortcut.
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Built with
 
-```bash
-ng generate component component-name
-```
+| Tool | Used for |
+|---|---|
+| [Angular 22](https://angular.dev) | Standalone components, signals, zoneless change detection |
+| [Konva](https://konvajs.org) | Canvas rendering |
+| [clipper2-ts](https://www.npmjs.com/package/clipper2-ts) | Polygon math for cuts |
+| SCSS | Design tokens and styles |
+| [Vitest](https://vitest.dev) | Unit tests |
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+## Run it locally
 
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+You need Node.js 22.22.3 or newer in version 22, 24.15 or newer in version 24, or 26 and up.
 
 ```bash
-ng test
+git clone https://github.com/sjtrimble/washiwishy.git
+cd washiwishy
+npm install
+npm start
 ```
 
-## Running end-to-end tests
+Then open http://localhost:4200. The shared components are on show at http://localhost:4200/ui, in development only.
 
-For end-to-end (e2e) testing, run:
+| Command | What it does |
+|---|---|
+| `npm run build` | Production build |
+| `npm run test:ci` | Unit tests, once |
+| `npm run lint` | ESLint |
+| `npm run format:check` | Check formatting |
 
-```bash
-ng e2e
-```
+## How it was made
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Designed and built by [Stefanie Fluin](https://stefaniefluin.com), with [Claude Code](https://claude.com/claude-code) as a coding partner.
 
-## Additional Resources
+## License
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Copyright © 2026 Stefanie Fluin. All rights reserved. You are welcome to read the code, but please ask before reusing it.
+
+The fonts in `public/assets/fonts` belong to their authors and keep their own licenses, which are included beside them.

@@ -45,3 +45,8 @@ Thumbs.db
 
 # Private build plan, kept local only
 /PLAN.md
+
+# Secrets
+.env
+.env.*
+!.env.example
