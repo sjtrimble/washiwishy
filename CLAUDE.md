@@ -1,6 +1,6 @@
 # washiwishy
 
-A playful vision board app with washi tape, lasso cutouts and printed boards. The full build plan is in `PLAN.md`.
+A playful vision board app with washi tape, lasso cutouts and printed boards. The full build plan is in `PLAN.md`, which is private and not in this repository.
 
 ## Rules
 
