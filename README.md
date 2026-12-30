@@ -9,6 +9,8 @@ A playful vision board app. Drop in pictures, cut out the good parts, and tape t
 
 **[Try it live](https://washiwishy.ship.fluin.io/)**. No account needed: boards are saved in your browser.
 
+![Demo of washiwishy, starting from the landing page](public/assets/washiwishy-demo.gif)
+
 ## What you can do
 
 - **Add pictures** by drag and drop, file picker or paste
